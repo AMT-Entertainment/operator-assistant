@@ -88,17 +88,23 @@ The installers do **not** contain any chats or local settings. At runtime the ap
 
 ### Easiest option: GitHub Actions
 
-Push a `v*` tag, or run the **Package Windows Installer** workflow manually. It builds both installers on `windows-latest` and publishes them to the GitHub Release / workflow artifacts:
+Push a `v*` tag, or run the **Package Windows Installer** workflow manually. It builds both installers on `windows-latest`, uploads them as workflow artifacts, and publishes the installers plus `latest.json` to the public updates repository:
 
 ```bash
 git tag v1.0.1
 git push origin v1.0.1
 ```
 
-## 7. Updater Connection Prompt
+The source repository stays private. The workflow needs a repository secret `UPDATES_REPO_TOKEN` (a token with write access to `AMT-Entertainment/operator-assistant-updates`) so it can publish the public release assets.
 
-If automatic update checks are enabled but no update URL is configured, or the update URL cannot be reached, the app opens a blocking dialog at startup:
+## 7. Update checks
 
-> No connection to the Updater Client
+The app starts first, including the first-run setup wizard. Only after the wizard is closed does it quietly test the connection and check the update feed in the background — nothing blocks the UI. The default feed is the public, updates-only repository:
 
-Choose **Continue** to use the app normally or **Quit** to close it. The manual check in Settings still shows its normal error toast.
+`https://github.com/AMT-Entertainment/operator-assistant-updates`
+
+If the feed cannot be reached, the app shows a non-blocking notice:
+
+> No connection to the Updater Client — update check will retry at next start.
+
+The update panel in Settings still shows the detailed error and a **Check Now** button. When an installer update is downloaded and installed, its verified NSIS `.exe` or MSI is launched automatically; if you cancel the OS installer, the staged file remains available to run again.

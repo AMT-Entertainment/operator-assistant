@@ -35,6 +35,7 @@
   },
   "loading": {
     "title": "Uruchamianie lokalnego rdzenia Mexpol AI...",
+    "loadingComponent": "Ładowanie {component}",
     "failed": "Nie udało się uruchomić Mexpol AI",
     "hint": "Wykonaj poniższe sprawdzenia, zezwól Zaporze Windows po monicie i spróbuj ponownie.",
     "retry": "Spróbuj ponownie",
@@ -47,7 +48,37 @@
     "ok": "OK",
     "allowed": "Dozwolone",
     "missing": "Brak / zablokowane",
-    "unavailable": "Nie dotyczy"
+    "unavailable": "Nie dotyczy",
+    "terminal": "Terminal startowy",
+    "terminalOpen": "Otwórz terminal startowy",
+    "terminalClose": "Zwiń terminal startowy",
+    "step": {
+      "core": "lokalny rdzeń",
+      "health": "lokalne połączenie",
+      "bootstrap": "ustawienia aplikacji",
+      "data": "dane maszyn i czaty",
+      "ready": "uruchamianie"
+    },
+    "stageDetail": {
+      "core": "Uruchamianie dołączonego środowiska Node",
+      "health": "Otwieranie lokalnego nasłuchu HTTP",
+      "bootstrap": "Odczytywanie zapisanych ustawień",
+      "data": "Przygotowywanie danych maszyn i historii czatów",
+      "ready": "Kończenie uruchamiania"
+    },
+    "log": {
+      "waiting": "Oczekiwanie na lokalny rdzeń...",
+      "healthStarting": "Lokalny nasłuch jest aktywny; rdzeń jeszcze się uruchamia.",
+      "healthReady": "Lokalny rdzeń jest gotowy.",
+      "healthFailed": "Lokalny rdzeń jeszcze nie nasłuchuje (próba {attempt}).",
+      "invalidJson": "Rdzeń zwrócił interfejs zamiast JSON. Sprawdź adres spakowanego rdzenia.",
+      "loadingSettings": "Ładowanie ustawień aplikacji...",
+      "loadedData": "Załadowano ustawienia, indeks maszyn i czaty.",
+      "retry": "Poproszono o ponowną próbę.",
+      "recheck": "Poproszono o sprawdzenie uruchomienia.",
+      "firewall": "Żądanie reguły Zapory Windows...",
+      "firewallDone": "Reguła Zapory Windows skonfigurowana. Ponowne sprawdzanie połączenia..."
+    }
   },
   "updater": {
     "gateTitle": "Brak połączenia z klientem aktualizacji",

@@ -35,6 +35,7 @@
   },
   "loading": {
     "title": "Starting Mexpol AI local core...",
+    "loadingComponent": "Loading {component}",
     "failed": "Mexpol AI could not start",
     "hint": "Run the checks below, allow Windows Firewall when prompted, then retry.",
     "retry": "Retry connection",
@@ -47,7 +48,37 @@
     "ok": "OK",
     "allowed": "Allowed",
     "missing": "Missing / blocked",
-    "unavailable": "Not applicable"
+    "unavailable": "Not applicable",
+    "terminal": "Startup terminal",
+    "terminalOpen": "Open startup terminal",
+    "terminalClose": "Collapse startup terminal",
+    "step": {
+      "core": "local core",
+      "health": "local connection",
+      "bootstrap": "application settings",
+      "data": "machine data and chats",
+      "ready": "startup"
+    },
+    "stageDetail": {
+      "core": "Starting the bundled Node runtime",
+      "health": "Opening the local HTTP listener",
+      "bootstrap": "Reading saved settings",
+      "data": "Preparing machine data and chat history",
+      "ready": "Finishing startup"
+    },
+    "log": {
+      "waiting": "Waiting for local core...",
+      "healthStarting": "Local listener is up; core is still starting.",
+      "healthReady": "Local core is ready.",
+      "healthFailed": "Local core is not listening yet (attempt {attempt}).",
+      "invalidJson": "The core returned the app shell instead of JSON. Check the packaged core address.",
+      "loadingSettings": "Loading application settings...",
+      "loadedData": "Loaded settings, machine index and chats.",
+      "retry": "Retry requested.",
+      "recheck": "Startup checks requested.",
+      "firewall": "Requesting Windows Firewall rule...",
+      "firewallDone": "Windows Firewall rule configured. Retrying connection..."
+    }
   },
   "updater": {
     "gateTitle": "No connection to the Updater Client",

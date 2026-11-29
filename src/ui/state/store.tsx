@@ -13,7 +13,7 @@ import type {
   ModelProfileId,
 } from "../../core/models";
 import { invoke } from "@tauri-apps/api/core";
-import { apiFetch, isTauriRuntime } from "../../core/api";
+import { apiFetch, apiJson, isTauriRuntime } from "../../core/api";
 import type {
   FirewallFixResult,
   StartupDiagnostics,
@@ -43,6 +43,33 @@ import {
   type SttProvider,
 } from "../voice/stt";
 import { speakText, stopSpeaking } from "../voice/tts";
+import { LoadingScreen, type LoadingStage } from "../components/LoadingScreen";
+
+interface BootstrapPayload {
+  settings: AppSettings;
+  machines?: string[];
+  machineSpecs?: MachineSpecSummary[];
+  formulas?: FormulaDefinition[];
+  indexStatus?: IndexStatusInfo;
+  sessions?: ChatSessionRecord[];
+  favorites?: FavoriteCalculationRecord[];
+  modelAvailability?: ModelAvailabilityState | null;
+  modelProfiles?: Record<ModelProfileId, ModelProfileConfig> | null;
+  basePrompt?: string;
+  keyConfigured?: boolean;
+  keyStatus?: ApiKeyStatus;
+  offlineVoice?: OfflineVoiceStatus | null;
+  logDir?: string;
+  sampleDataPath?: string;
+  updateState?: UpdateStateInfo;
+}
+
+interface NetworkCheckPayload {
+  ok?: boolean;
+  modelAvailability?: ModelAvailabilityState;
+  keyConfigured?: boolean;
+  keyStatus?: ApiKeyStatus;
+}
 
 export type ActivePage = "chat" | "tools" | "history" | "favorites" | "data" | "settings";
 export type TalkState = "idle" | "listening" | "thinking" | "speaking" | "error";
@@ -150,6 +177,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [loaded, setLoaded] = useState(false);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [bootstrapAttempt, setBootstrapAttempt] = useState(0);
+  const [loadingStage, setLoadingStage] = useState<LoadingStage>("core");
+  const [loadingProgress, setLoadingProgress] = useState(8);
+  const [startupLogs, setStartupLogs] = useState<string[]>([]);
   const [startupDiagnostics, setStartupDiagnostics] = useState<StartupDiagnostics | null>(null);
   const [firewallFixing, setFirewallFixing] = useState(false);
   const [firewallMessage, setFirewallMessage] = useState<string | null>(null);
@@ -217,6 +247,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const sttRef = useRef<SttProvider | null>(null);
   const lastTapRef = useRef<number>(0);
   const backgroundUpdateStartedRef = useRef(false);
+  const retryDelayTimerRef = useRef<number | undefined>(undefined);
+  const bootstrapRetryTimerRef = useRef<number | undefined>(undefined);
 
   const pushToast = useCallback((level: ToastItem["level"], text: string) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -232,52 +264,124 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const retryBootstrap = useCallback(() => {
-    setBootstrapError(null);
-    setFirewallMessage(null);
-    setLoaded(false);
-    setBootstrapAttempt((n) => n + 1);
-  }, []);
+  const t = useCallback(
+    (key: string, vars?: Record<string, string | number>) =>
+      translate(settings?.general.language ?? "en", key, vars),
+    [settings?.general.language]
+  );
+  // Startup callbacks stay stable while the language changes, so use a ref for
+  // translated terminal lines instead of restarting the bootstrap effect.
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const appendStartupLog = useCallback(
+    (level: "info" | "ok" | "warn" | "err", message: string) => {
+      const stamp = new Date().toLocaleTimeString([], { hour12: false });
+      setStartupLogs((prev) => [...prev, `[${level}] ${stamp} ${message}`].slice(-80));
+    },
+    []
+  );
+
+  useEffect(
+    () => () => {
+      if (retryDelayTimerRef.current !== undefined) {
+        window.clearTimeout(retryDelayTimerRef.current);
+      }
+    },
+    []
+  );
+
+  const retryBootstrap = useCallback(
+    (options?: { keepMessage?: boolean; delayMs?: number; logRetry?: boolean }) => {
+      if (!options?.keepMessage) setFirewallMessage(null);
+      setBootstrapError(null);
+      setLoaded(false);
+      setLoadingStage("core");
+      setLoadingProgress(8);
+      if (options?.logRetry !== false) {
+        appendStartupLog("info", tRef.current("loading.log.retry"));
+      }
+      const advance = () => setBootstrapAttempt((n) => n + 1);
+      if (options?.delayMs) {
+        if (retryDelayTimerRef.current !== undefined) {
+          window.clearTimeout(retryDelayTimerRef.current);
+        }
+        if (bootstrapRetryTimerRef.current !== undefined) {
+          window.clearTimeout(bootstrapRetryTimerRef.current);
+        }
+        retryDelayTimerRef.current = window.setTimeout(advance, options.delayMs);
+      } else {
+        advance();
+      }
+    },
+    [appendStartupLog]
+  );
 
   const runStartupDiagnostics = useCallback(async (): Promise<StartupDiagnostics | null> => {
+    appendStartupLog("info", tRef.current("loading.log.recheck"));
     try {
       const data = isTauriRuntime()
         ? await invoke<StartupDiagnostics>("diagnose_startup")
-        : ((await (await apiFetch("/api/cmd/diagnostics")).json()) as StartupDiagnostics);
+        : await apiJson<StartupDiagnostics>("/api/cmd/diagnostics");
       setStartupDiagnostics(data);
+      const firewallOk =
+        data.firewallRule.supported &&
+        data.firewallRule.present &&
+        data.firewallRule.enabled !== false;
+      const loopbackLabel = data.loopbackReachable
+        ? tRef.current("loading.ok")
+        : tRef.current("loading.missing");
+      const firewallLabel = !data.firewallRule.supported
+        ? tRef.current("loading.unavailable")
+        : firewallOk
+          ? tRef.current("loading.allowed")
+          : tRef.current("loading.missing");
+      appendStartupLog(
+        firewallOk && data.loopbackReachable ? "ok" : "warn",
+        `${tRef.current("loading.loopback")}: ${loopbackLabel} | ${tRef.current("loading.firewall")}: ${firewallLabel}`
+      );
       return data;
     } catch (err) {
-      setFirewallMessage(String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setFirewallMessage(message);
+      appendStartupLog("err", message);
       return null;
     }
-  }, []);
+  }, [appendStartupLog]);
 
   const fixWindowsFirewall = useCallback(async (): Promise<void> => {
     setFirewallFixing(true);
     setFirewallMessage(null);
+    appendStartupLog("warn", tRef.current("loading.log.firewall"));
     try {
       const result = isTauriRuntime()
         ? await invoke<FirewallFixResult>("fix_firewall")
-        : ((await (
-            await apiFetch("/api/cmd/network/fix-firewall", { method: "POST" })
-          ).json()) as FirewallFixResult);
+        : await apiJson<FirewallFixResult>("/api/cmd/network/fix-firewall", {
+            method: "POST",
+          });
       setFirewallMessage(result.message);
+      appendStartupLog(result.ok ? "ok" : "err", result.message);
       if (result.rule) {
         setStartupDiagnostics((prev) =>
           prev ? { ...prev, firewallRule: result.rule as StartupDiagnostics["firewallRule"] } : prev
         );
       }
       if (result.ok) {
-        retryBootstrap();
+        appendStartupLog("ok", tRef.current("loading.log.firewallDone"));
+        // Keep the success message on screen long enough to read it before the
+        // loading view is replaced by the retry attempt.
+        retryBootstrap({ keepMessage: true, delayMs: 1400, logRetry: false });
       } else {
         void runStartupDiagnostics();
       }
     } catch (err) {
-      setFirewallMessage(String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setFirewallMessage(message);
+      appendStartupLog("err", message);
     } finally {
       setFirewallFixing(false);
     }
-  }, [retryBootstrap, runStartupDiagnostics]);
+  }, [appendStartupLog, retryBootstrap, runStartupDiagnostics]);
 
   // Load bootstrap state. The local core now binds port 3000 before indexing,
   // so these retries only cover sidecar startup, not a long indexing pass.
@@ -285,21 +389,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     let active = true;
     let retryTimer: number | undefined;
+    let readyTimer: number | undefined;
+    let healthLogged = false;
+    let bootstrapLogged = false;
+    let dataLogged = false;
+    let invalidJsonLogged = false;
+    let finished = false;
+
+    const checkHealth = (): void => {
+      void apiJson<{ status?: string }>("/api/cmd/health")
+        .then((health) => {
+          if (!active || finished || healthLogged) return;
+          healthLogged = true;
+          setLoadingStage("health");
+          setLoadingProgress(24);
+          if (health.status === "ready") {
+            appendStartupLog("ok", tRef.current("loading.log.healthReady"));
+          } else {
+            appendStartupLog("info", tRef.current("loading.log.healthStarting"));
+          }
+        })
+        .catch(() => {
+          // No listener yet; the bootstrap retry below will keep probing.
+        });
+    };
 
     const loadBootstrap = (attempt = 0): void => {
-      apiFetch("/api/cmd/bootstrap")
-        .then((r) => {
-          if (!r.ok) throw new Error(`Bootstrap HTTP ${r.status}`);
-          return r.json();
-        })
+      checkHealth();
+      apiJson<BootstrapPayload>("/api/cmd/bootstrap")
         .then((data) => {
-          if (!active) return;
-          const s = data.settings as AppSettings;
+          if (!active || finished) return;
+          finished = true;
+          setLoadingStage("bootstrap");
+          setLoadingProgress(48);
+          if (!bootstrapLogged) {
+            bootstrapLogged = true;
+            appendStartupLog("info", tRef.current("loading.log.loadingSettings"));
+          }
+
+          const s = data.settings;
           setSettings(s);
           setMachines(data.machines ?? []);
           setMachineSpecs(data.machineSpecs ?? []);
           setFormulas(data.formulas ?? []);
-          setIndexStatus(data.indexStatus);
+          if (data.indexStatus) setIndexStatus(data.indexStatus);
           setSessions(data.sessions ?? []);
           setFavorites(data.favorites ?? []);
           setModelAvailability(data.modelAvailability ?? null);
@@ -314,21 +447,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setLogDir(data.logDir ?? "");
           setSampleDataPath(data.sampleDataPath ?? "");
 
-          const updater = data.updateState as UpdateStateInfo | undefined;
-          if (updater) setUpdateState(updater);
+          if (data.updateState) setUpdateState(data.updateState);
           setBootstrapError(null);
 
           setActiveMachine(s.calculation.defaultMachine || "ALL");
           setModelMode(s.ai.defaultMode || "fast");
 
+          setLoadingStage("data");
+          setLoadingProgress(82);
+          if (!dataLogged) {
+            dataLogged = true;
+            appendStartupLog("ok", tRef.current("loading.log.loadedData"));
+          }
+
           const params = new URLSearchParams(window.location.search);
           const autoStart = params.get("autostart") === "1";
           setShowWizard(!s.setupCompleted && !autoStart);
-          setLoaded(true);
+
+          setLoadingStage("ready");
+          setLoadingProgress(100);
+          readyTimer = window.setTimeout(() => {
+            if (active) setLoaded(true);
+          }, 180);
 
           if (configured && initialKeyStatus === "checking") {
-            void apiFetch("/api/cmd/network/test", { method: "POST" })
-              .then((r) => r.json())
+            void apiJson<NetworkCheckPayload>("/api/cmd/network/test", { method: "POST" })
               .then((net) => {
                 if (!active) return;
                 if (net.modelAvailability) setModelAvailability(net.modelAvailability);
@@ -340,15 +483,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               .catch(() => {});
           }
         })
-        .catch(() => {
-          if (!active) return;
+        .catch((err: unknown) => {
+          if (!active || finished) return;
+          const detail = err instanceof Error ? err.message : String(err);
+          if (
+            !invalidJsonLogged &&
+            (detail.includes("Expected JSON") || detail.includes("Invalid JSON"))
+          ) {
+            invalidJsonLogged = true;
+            appendStartupLog("err", tRef.current("loading.log.invalidJson"));
+          }
+          if (attempt % 10 === 0) {
+            appendStartupLog(
+              "warn",
+              tRef.current("loading.log.healthFailed", { attempt: attempt + 1 })
+            );
+          }
           if (attempt < 80) {
             retryTimer = window.setTimeout(
               () => loadBootstrap(attempt + 1),
               attempt < 10 ? 250 : 500
             );
+            bootstrapRetryTimerRef.current = retryTimer;
           } else {
-            setBootstrapError("Failed to connect to the local Mexpol AI core.");
+            const friendly =
+              detail.includes("fetch failed") || detail.includes("Failed to fetch")
+                ? tRef.current("loading.log.healthFailed", { attempt: attempt + 1 })
+                : detail;
+            setBootstrapError(friendly);
+            appendStartupLog("err", friendly);
             void runStartupDiagnostics();
           }
         });
@@ -359,8 +522,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       active = false;
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      bootstrapRetryTimerRef.current = undefined;
+      if (readyTimer !== undefined) window.clearTimeout(readyTimer);
     };
-  }, [pushToast, bootstrapAttempt, runStartupDiagnostics]);
+  }, [appendStartupLog, bootstrapAttempt, runStartupDiagnostics]);
 
   // Apply theme, accent color, font scale, motion mode, and window visibility pause
   useEffect(() => {
@@ -425,13 +590,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       window.removeEventListener("offline", onOffline);
     };
   }, []);
-
-  const t = useCallback(
-    (key: string, vars?: Record<string, string | number>) => {
-      return translate(settings?.general.language ?? "en", key, vars);
-    },
-    [settings?.general.language]
-  );
 
   const updateSettings = useCallback(
     async (patch: Partial<AppSettings>) => {
@@ -1351,111 +1509,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   if (!loaded || !settings) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-        {bootstrapError ? (
-          <div className="max-w-lg space-y-4 px-6 text-center">
-            <h1 className="font-display text-xl font-bold">{t("loading.failed")}</h1>
-            <p className="text-sm text-[var(--text-secondary)]">{bootstrapError}</p>
-            <p className="text-xs text-[var(--text-muted)]">{t("loading.hint")}</p>
-
-            {startupDiagnostics && (
-              <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5 text-left text-xs">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[var(--text-secondary)]">{t("loading.loopback")}</span>
-                  <span
-                    className={
-                      startupDiagnostics.loopbackReachable
-                        ? "text-[var(--status-ok)]"
-                        : "text-[var(--status-critical)]"
-                    }
-                  >
-                    {startupDiagnostics.loopbackReachable
-                      ? t("loading.ok")
-                      : t("loading.missing")}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[var(--text-secondary)]">{t("loading.firewall")}</span>
-                  <span
-                    className={
-                      !startupDiagnostics.firewallRule.supported
-                        ? "text-[var(--text-muted)]"
-                        : startupDiagnostics.firewallRule.present &&
-                            startupDiagnostics.firewallRule.enabled !== false
-                          ? "text-[var(--status-ok)]"
-                          : "text-[var(--status-critical)]"
-                    }
-                  >
-                    {!startupDiagnostics.firewallRule.supported
-                      ? t("loading.unavailable")
-                      : startupDiagnostics.firewallRule.present &&
-                          startupDiagnostics.firewallRule.enabled !== false
-                        ? t("loading.allowed")
-                        : t("loading.missing")}
-                  </span>
-                </div>
-                {typeof startupDiagnostics.serverBundleExists === "boolean" && (
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[var(--text-secondary)]">{t("loading.bundle")}</span>
-                    <span
-                      className={
-                        startupDiagnostics.serverBundleExists
-                          ? "text-[var(--status-ok)]"
-                          : "text-[var(--status-critical)]"
-                      }
-                    >
-                      {startupDiagnostics.serverBundleExists
-                        ? t("loading.ok")
-                        : t("loading.missing")}
-                    </span>
-                  </div>
-                )}
-                {startupDiagnostics.suggestions?.map((suggestion) => (
-                  <p key={suggestion} className="text-[var(--text-muted)]">
-                    • {suggestion}
-                  </p>
-                ))}
-              </div>
-            )}
-
-            {firewallMessage && (
-              <p className="text-xs text-[var(--text-secondary)]">{firewallMessage}</p>
-            )}
-
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => void runStartupDiagnostics()}
-                className="min-h-[44px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] cursor-pointer"
-              >
-                {t("loading.recheck")}
-              </button>
-              <button
-                type="button"
-                disabled={firewallFixing}
-                onClick={() => void fixWindowsFirewall()}
-                className="min-h-[44px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
-              >
-                {firewallFixing ? t("loading.fixing") : t("loading.firewallFix")}
-              </button>
-              <button
-                type="button"
-                onClick={retryBootstrap}
-                className="min-h-[44px] rounded-xl bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-fg)] cursor-pointer"
-              >
-                {t("loading.retry")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-3 text-center">
-            <div className="h-2 w-48 overflow-hidden rounded-full bg-[var(--bg-elevated)] mx-auto">
-              <div className="h-full w-1/2 bg-[var(--accent)] anim-topbar-shimmer" />
-            </div>
-            <p className="text-base text-[var(--text-secondary)]">{t("loading.title")}</p>
-          </div>
-        )}
-      </div>
+      <LoadingScreen
+        stage={loadingStage}
+        progress={loadingProgress}
+        componentLabel={t(`loading.step.${loadingStage}`)}
+        error={bootstrapError}
+        diagnostics={startupDiagnostics}
+        firewallMessage={firewallMessage}
+        firewallFixing={firewallFixing}
+        logs={startupLogs}
+        t={t}
+        onRecheck={() => {
+          void runStartupDiagnostics();
+        }}
+        onFixFirewall={() => {
+          void fixWindowsFirewall();
+        }}
+        onRetry={() => {
+          retryBootstrap();
+        }}
+      />
     );
   }
 

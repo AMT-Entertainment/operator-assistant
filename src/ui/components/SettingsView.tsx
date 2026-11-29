@@ -13,7 +13,7 @@ import {
   Factory,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { apiFetch, isTauriRuntime } from "../../core/api";
+import { apiFetch, apiJson, isTauriRuntime } from "../../core/api";
 import type {
   FirewallFixResult,
   StartupDiagnostics,
@@ -130,7 +130,7 @@ export const SettingsView: React.FC = () => {
     try {
       const data = isTauriRuntime()
         ? await invoke<StartupDiagnostics>("diagnose_startup")
-        : ((await (await apiFetch("/api/cmd/diagnostics")).json()) as StartupDiagnostics);
+        : await apiJson<StartupDiagnostics>("/api/cmd/diagnostics");
       setConnectionDiagnostics(data);
     } catch (err) {
       setConnectionMessage(String(err));
@@ -145,9 +145,9 @@ export const SettingsView: React.FC = () => {
     try {
       const result = isTauriRuntime()
         ? await invoke<FirewallFixResult>("fix_firewall")
-        : ((await (
-            await apiFetch("/api/cmd/network/fix-firewall", { method: "POST" })
-          ).json()) as FirewallFixResult);
+        : await apiJson<FirewallFixResult>("/api/cmd/network/fix-firewall", {
+            method: "POST",
+          });
       await refreshConnectionDiagnostics();
       setConnectionMessage(result.message);
     } catch (err) {

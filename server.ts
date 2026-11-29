@@ -91,19 +91,22 @@ async function startServer(): Promise<void> {
     if (isProd) {
       res.setHeader(
         "Content-Security-Policy",
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self';"
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:3000;"
       );
     }
     next();
   });
 
-  // The packaged Tauri WebView uses tauri://localhost and calls the local core
-  // over http://127.0.0.1:3000, so allow that origin explicitly.
+  // The packaged Tauri WebView uses tauri://localhost on macOS and
+  // https://tauri.localhost on Windows, so allow both before calling the local
+  // core over http://127.0.0.1:3000.
   app.use((req, res, next) => {
     const origin = req.headers.origin;
     if (
       origin &&
       (origin.startsWith("tauri://") ||
+        origin === "https://tauri.localhost" ||
+        origin === "http://tauri.localhost" ||
         origin === "http://localhost:3000" ||
         origin === "http://127.0.0.1:3000")
     ) {

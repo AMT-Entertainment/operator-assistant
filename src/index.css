@@ -149,6 +149,18 @@ body,
   }
 }
 
+@keyframes logoPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.045);
+    opacity: 1;
+  }
+}
+
 @keyframes speakingBarWave {
   0%,
   100% {
@@ -282,6 +294,10 @@ body,
   animation: topbarShimmer 1.4s ease-in-out infinite;
 }
 
+.anim-logo-pulse {
+  animation: logoPulse 1.8s ease-in-out infinite;
+}
+
 .anim-speaking-bar {
   animation: speakingBarWave 0.72s ease-in-out infinite;
   transform-origin: center;
@@ -329,6 +345,7 @@ body,
 
 /* Pause ambient loops when window is hidden/minimized */
 .window-paused .anim-idle-breathe,
+.window-paused .anim-logo-pulse,
 .window-paused .anim-speaking-bar,
 .window-paused .anim-topbar-shimmer {
   animation-play-state: paused !important;
@@ -336,6 +353,7 @@ body,
 
 /* Reduced motion: fades only, no spatial movement */
 .motion-reduced .anim-idle-breathe,
+.motion-reduced .anim-logo-pulse,
 .motion-reduced .anim-msg-enter,
 .motion-reduced .anim-card-enter,
 .motion-reduced .anim-toast-enter,
@@ -356,6 +374,7 @@ body,
 
 @media (prefers-reduced-motion: reduce) {
   .anim-idle-breathe,
+  .anim-logo-pulse,
   .anim-msg-enter,
   .anim-card-enter,
   .anim-toast-enter,

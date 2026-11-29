@@ -35,6 +35,7 @@
   },
   "loading": {
     "title": "Lokaler Mexpol AI Kern wird gestartet...",
+    "loadingComponent": "Lädt {component}",
     "failed": "Mexpol AI konnte nicht gestartet werden",
     "hint": "Führen Sie die folgenden Prüfungen durch, erlauben Sie die Windows-Firewall bei der Aufforderung und versuchen Sie es erneut.",
     "retry": "Verbindung erneut versuchen",
@@ -47,7 +48,37 @@
     "ok": "OK",
     "allowed": "Erlaubt",
     "missing": "Fehlt / blockiert",
-    "unavailable": "Nicht zutreffend"
+    "unavailable": "Nicht zutreffend",
+    "terminal": "Startterminal",
+    "terminalOpen": "Startterminal öffnen",
+    "terminalClose": "Startterminal einklappen",
+    "step": {
+      "core": "lokaler Kern",
+      "health": "lokale Verbindung",
+      "bootstrap": "Anwendungseinstellungen",
+      "data": "Maschinendaten und Chats",
+      "ready": "Start"
+    },
+    "stageDetail": {
+      "core": "Gebündelte Node-Laufzeit wird gestartet",
+      "health": "Lokaler HTTP-Listener wird geöffnet",
+      "bootstrap": "Gespeicherte Einstellungen werden gelesen",
+      "data": "Maschinendaten und Chatverlauf werden vorbereitet",
+      "ready": "Start wird abgeschlossen"
+    },
+    "log": {
+      "waiting": "Warten auf lokalen Kern...",
+      "healthStarting": "Lokaler Listener aktiv; Kern startet noch.",
+      "healthReady": "Lokaler Kern ist bereit.",
+      "healthFailed": "Lokaler Kern lauscht noch nicht (Versuch {attempt}).",
+      "invalidJson": "Der Kern hat die App-Oberfläche statt JSON geliefert. Prüfen Sie die gepackte Kernadresse.",
+      "loadingSettings": "Anwendungseinstellungen werden geladen...",
+      "loadedData": "Einstellungen, Maschinenindex und Chats geladen.",
+      "retry": "Neuer Versuch angefordert.",
+      "recheck": "Startprüfungen angefordert.",
+      "firewall": "Windows-Firewall-Regel wird angefordert...",
+      "firewallDone": "Windows-Firewall-Regel konfiguriert. Verbindung wird erneut geprüft..."
+    }
   },
   "updater": {
     "gateTitle": "Keine Verbindung zum Updater-Client",

@@ -1,6 +1,9 @@
+import { execFile, spawn } from "node:child_process";
 import express, { type RequestHandler, type Router } from "express";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
+import { promisify } from "node:util";
 import { executeFormula } from "./calculator.ts";
 import { AppDatabase, ReadOnlySqliteAdapter } from "./db.ts";
 import { DataIndexer } from "./indexer.ts";
@@ -19,7 +22,12 @@ import {
   transcribeWithOfflineWhisper,
 } from "./stt-fallback.ts";
 import { ToolExecutor } from "./tools.ts";
-import { UpdateManager } from "./updater.ts";
+import { UpdateManager, readBaseAppVersion } from "./updater.ts";
+import type {
+  FirewallFixResult,
+  FirewallRuleStatus,
+  StartupDiagnostics,
+} from "./diagnostics-types.ts";
 import type {
   AppLanguage,
   AppSettings,
@@ -27,6 +35,209 @@ import type {
   FavoriteCalculationRecord,
   WrongAnswerReport,
 } from "./types.ts";
+
+const execFileAsync = promisify(execFile);
+const FIREWALL_RULE_NAME = "Mexpol AI Local Core";
+const CORE_PORT = Number.parseInt(process.env.PORT || "3000", 10) || 3000;
+
+export type { FirewallFixResult, FirewallRuleStatus, StartupDiagnostics } from "./diagnostics-types.ts";
+
+async function canReachLoopback(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host: "127.0.0.1", port });
+    const finish = (value: boolean): void => {
+      socket.removeAllListeners();
+      socket.destroy();
+      resolve(value);
+    };
+    socket.setTimeout(1200);
+    socket.once("connect", () => finish(true));
+    socket.once("timeout", () => finish(false));
+    socket.once("error", () => finish(false));
+  });
+}
+
+async function readCoreHealth(port: number): Promise<StartupDiagnostics["health"]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1500);
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/api/cmd/health`, {
+      signal: controller.signal,
+    });
+    if (!response.ok) return "unreachable";
+    const body = (await response.json().catch(() => ({}))) as { status?: string };
+    return body.status === "ready" || body.status === "starting" ? body.status : "unknown";
+  } catch {
+    return "unreachable";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function inspectFirewallRule(
+  name = FIREWALL_RULE_NAME
+): Promise<FirewallRuleStatus> {
+  const checkedAt = new Date().toISOString();
+  if (process.platform !== "win32") {
+    return {
+      name,
+      supported: false,
+      present: false,
+      enabled: null,
+      profile: null,
+      raw: "Windows-only check",
+      checkedAt,
+    };
+  }
+  try {
+    const { stdout, stderr } = await execFileAsync(
+      "netsh",
+      ["advfirewall", "firewall", "show", "rule", `name=${name}`],
+      { windowsHide: true, timeout: 6000 }
+    );
+    const raw = `${stdout}\n${stderr}`.slice(0, 2000);
+    if (/no rules match/i.test(raw)) {
+      return { name, supported: true, present: false, enabled: null, profile: null, raw, checkedAt };
+    }
+    const enabled = /(enabled|aktiviert|włączone)\s*:\s*(yes|ja|tak)/i.test(raw);
+    const profile = raw.match(/\bprofile\s*:\s*([^\r\n]+)/i)?.[1]?.trim() ?? null;
+    return { name, supported: true, present: true, enabled, profile, raw, checkedAt };
+  } catch (err) {
+    return {
+      name,
+      supported: true,
+      present: false,
+      enabled: null,
+      profile: null,
+      raw: String(err).slice(0, 2000),
+      checkedAt,
+    };
+  }
+}
+
+export async function addLocalCoreFirewallRule(): Promise<FirewallFixResult> {
+  const rule = await inspectFirewallRule();
+  if (process.platform !== "win32") {
+    return {
+      ok: false,
+      method: "unsupported",
+      message: "Windows Firewall setup is only available on Windows.",
+      detail: rule.raw,
+      rule,
+    };
+  }
+
+  const args = [
+    "advfirewall",
+    "firewall",
+    "add",
+    "rule",
+    `name=${FIREWALL_RULE_NAME}`,
+    "dir=in",
+    "action=allow",
+    "protocol=TCP",
+    `localport=${CORE_PORT}`,
+    "profile=domain,private",
+  ];
+
+  try {
+    const { stdout, stderr } = await execFileAsync("netsh", args, {
+      windowsHide: true,
+      timeout: 15000,
+    });
+    return {
+      ok: true,
+      method: "netsh",
+      message: "Windows Firewall rule is now configured.",
+      detail: `${stdout}\n${stderr}`.trim().slice(0, 1000),
+      rule: await inspectFirewallRule(),
+    };
+  } catch (directError) {
+    const psScript = [
+      "$args = @('advfirewall','firewall','add','rule','name=Mexpol AI Local Core',",
+      "'dir=in','action=allow','protocol=TCP','localport=" +
+        String(CORE_PORT) +
+        "','profile=domain,private')",
+      "$p = Start-Process -FilePath 'netsh.exe' -ArgumentList $args -Verb RunAs -Wait -PassThru",
+      "if ($p.ExitCode -ne 0) { exit $p.ExitCode }",
+    ].join(" ");
+    try {
+      const { stdout, stderr } = await execFileAsync(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", psScript],
+        { windowsHide: true, timeout: 180000 }
+      );
+      return {
+        ok: true,
+        method: "powershell-runas",
+        message: "Windows Firewall rule is now configured (administrator approved).",
+        detail: `${stdout}\n${stderr}`.trim().slice(0, 1000),
+        rule: await inspectFirewallRule(),
+      };
+    } catch (elevatedError) {
+      return {
+        ok: false,
+        method: "powershell-runas",
+        message:
+          "Windows Firewall could not be configured. Approve the administrator prompt or run Mexpol AI as administrator.",
+        detail: `${String(directError)}\n${String(elevatedError)}`.slice(0, 2000),
+        rule: await inspectFirewallRule(),
+      };
+    }
+  }
+}
+
+export async function collectStartupDiagnostics(
+  manifestUrl: string,
+  appVersion = readBaseAppVersion()
+): Promise<StartupDiagnostics> {
+  const [loopbackReachable, health, firewallRule] = await Promise.all([
+    canReachLoopback(CORE_PORT),
+    readCoreHealth(CORE_PORT),
+    inspectFirewallRule(),
+  ]);
+  const suggestions: string[] = [];
+  if (!loopbackReachable) {
+    suggestions.push("The local core is not listening on port " + CORE_PORT + ".");
+  } else if (health === "unreachable") {
+    suggestions.push("The local core port is open but its health endpoint is not responding.");
+  }
+  if (firewallRule.supported && !firewallRule.present) {
+    suggestions.push('The Windows Firewall rule "' + FIREWALL_RULE_NAME + '" is missing.');
+  }
+  return {
+    appVersion,
+    platform: process.platform,
+    port: CORE_PORT,
+    loopbackReachable,
+    health,
+    firewallRule,
+    manifestUrl,
+    suggestions,
+  };
+}
+
+export function createDiagnosticsRouter(getManifestUrl: () => string): Router {
+  const router = express.Router();
+
+  router.get("/cmd/diagnostics", async (_req, res) => {
+    try {
+      res.json(await collectStartupDiagnostics(getManifestUrl()));
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
+    }
+  });
+
+  router.post("/cmd/network/fix-firewall", async (_req, res) => {
+    try {
+      res.json(await addLocalCoreFirewallRule());
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
+    }
+  });
+
+  return router;
+}
 
 export interface CoreContext {
   settingsStore: SettingsStore;

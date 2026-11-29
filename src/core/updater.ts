@@ -240,7 +240,7 @@ export function readBaseAppVersion(): string {
   } catch {
     // fallback below
   }
-  return "1.0.4";
+  return "1.0.5";
 }
 
 /** Keeps the staged Windows installer runnable by giving it its real extension. */

@@ -12,7 +12,12 @@ import {
   PackageOpen,
   Factory,
 } from "lucide-react";
-import { apiFetch } from "../../core/api";
+import { invoke } from "@tauri-apps/api/core";
+import { apiFetch, isTauriRuntime } from "../../core/api";
+import type {
+  FirewallFixResult,
+  StartupDiagnostics,
+} from "../../core/diagnostics-types";
 import type {
   AccentColor,
   AnswerLength,
@@ -82,6 +87,10 @@ export const SettingsView: React.FC = () => {
   const [resetting, setResetting] = useState(false);
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const [connResult, setConnResult] = useState<string | null>(null);
+  const [connectionDiagnostics, setConnectionDiagnostics] = useState<StartupDiagnostics | null>(null);
+  const [connectionChecking, setConnectionChecking] = useState(false);
+  const [connectionFixing, setConnectionFixing] = useState(false);
+  const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
   const [dbTestResult, setDbTestResult] = useState<string | null>(null);
   const [voicesByLangOptions, setVoicesByLangOptions] = useState<
     Record<AppLanguage, VoiceSelectOption[]>
@@ -114,6 +123,39 @@ export const SettingsView: React.FC = () => {
       micMonitor.stop();
     };
   }, [settings.general.language, micMonitor]);
+
+  const refreshConnectionDiagnostics = async (): Promise<void> => {
+    setConnectionChecking(true);
+    setConnectionMessage(null);
+    try {
+      const data = isTauriRuntime()
+        ? await invoke<StartupDiagnostics>("diagnose_startup")
+        : ((await (await apiFetch("/api/cmd/diagnostics")).json()) as StartupDiagnostics);
+      setConnectionDiagnostics(data);
+    } catch (err) {
+      setConnectionMessage(String(err));
+    } finally {
+      setConnectionChecking(false);
+    }
+  };
+
+  const fixConnectionFirewall = async (): Promise<void> => {
+    setConnectionFixing(true);
+    setConnectionMessage(null);
+    try {
+      const result = isTauriRuntime()
+        ? await invoke<FirewallFixResult>("fix_firewall")
+        : ((await (
+            await apiFetch("/api/cmd/network/fix-firewall", { method: "POST" })
+          ).json()) as FirewallFixResult);
+      await refreshConnectionDiagnostics();
+      setConnectionMessage(result.message);
+    } catch (err) {
+      setConnectionMessage(String(err));
+    } finally {
+      setConnectionFixing(false);
+    }
+  };
 
   const toggleMicTest = async () => {
     if (micTesting) {
@@ -436,9 +478,112 @@ export const SettingsView: React.FC = () => {
                   data-testid="app-installed-version"
                   className="font-mono-tabular text-sm font-semibold text-[var(--text-primary)]"
                 >
-                  v{updateState?.currentVersion ?? "1.0.4"}
+                  v{updateState?.currentVersion ?? "1.0.5"}
                 </span>
               </FieldWrapper>
+
+              {/* Local connection / Windows Firewall diagnostics */}
+              <div
+                data-testid="connection-diagnostics-panel"
+                className="mt-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+                      {t("settings.connection.title")}
+                    </h3>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                      {t("settings.connection.subtitle")}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="check-connection-button"
+                      disabled={connectionChecking || connectionFixing}
+                      onClick={() => void refreshConnectionDiagnostics()}
+                      className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${connectionChecking ? "anim-thinking-spin" : ""}`}
+                        aria-hidden="true"
+                      />
+                      <span>{t("settings.connection.checkNow")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="fix-firewall-button"
+                      disabled={connectionChecking || connectionFixing}
+                      onClick={() => void fixConnectionFirewall()}
+                      className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] disabled:opacity-50 cursor-pointer"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                      <span>
+                        {connectionFixing
+                          ? t("settings.connection.fixing")
+                          : t("settings.connection.fixFirewall")}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {connectionDiagnostics && (
+                  <div className="space-y-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[var(--text-secondary)]">
+                        {t("settings.connection.loopback")}
+                      </span>
+                      <span
+                        className={
+                          connectionDiagnostics.loopbackReachable
+                            ? "text-[var(--status-ok)]"
+                            : "text-[var(--status-critical)]"
+                        }
+                      >
+                        {connectionDiagnostics.loopbackReachable
+                          ? t("settings.connection.ok")
+                          : t("settings.connection.blocked")}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[var(--text-secondary)]">
+                        {t("settings.connection.firewall")}
+                      </span>
+                      <span
+                        className={
+                          !connectionDiagnostics.firewallRule.supported
+                            ? "text-[var(--text-muted)]"
+                            : connectionDiagnostics.firewallRule.present &&
+                                connectionDiagnostics.firewallRule.enabled !== false
+                              ? "text-[var(--status-ok)]"
+                              : "text-[var(--status-critical)]"
+                        }
+                      >
+                        {!connectionDiagnostics.firewallRule.supported
+                          ? t("settings.connection.unavailable")
+                          : connectionDiagnostics.firewallRule.present &&
+                              connectionDiagnostics.firewallRule.enabled !== false
+                            ? t("settings.connection.allowed")
+                            : t("settings.connection.missing")}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[var(--text-secondary)]">
+                        {t("settings.connection.manifest")}
+                      </span>
+                      <span className="font-mono-tabular text-[var(--text-muted)] break-all text-right">
+                        {connectionDiagnostics.manifestUrl ||
+                          settings.general.updateManifestUrl ||
+                          "—"}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {connectionMessage && (
+                  <p className="text-xs text-[var(--text-secondary)]">{connectionMessage}</p>
+                )}
+              </div>
 
               {/* Software Update Center */}
               <div

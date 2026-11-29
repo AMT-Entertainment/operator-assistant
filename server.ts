@@ -5,10 +5,12 @@ import http from "node:http";
 import path from "node:path";
 import {
   createCommandRouter,
+  createDiagnosticsRouter,
   initializeCore,
   type CoreContext,
 } from "./src/core/command-api.ts";
 import { logger } from "./src/core/logger.ts";
+import { DEFAULT_UPDATE_MANIFEST_URL } from "./src/core/settings-store.ts";
 
 const NO_HMR_VITE_CLIENT = `
 const sheetsMap = new Map();
@@ -119,6 +121,15 @@ async function startServer(): Promise<void> {
 
   let core: CoreContext | null = null;
   const distDir = path.resolve(process.cwd(), "dist");
+
+  // Diagnostics are mounted before the readiness gate so the loading screen
+  // can inspect the local port and Windows Firewall rule while the core starts.
+  app.use(
+    "/api",
+    createDiagnosticsRouter(
+      () => process.env.MEXPOL_UPDATE_MANIFEST_URL || DEFAULT_UPDATE_MANIFEST_URL
+    )
+  );
 
   // Start listening before indexing the data folder. The packaged WebView can
   // then connect immediately, while /api requests wait for the core with a

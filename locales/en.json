@@ -36,8 +36,18 @@
   "loading": {
     "title": "Starting Mexpol AI local core...",
     "failed": "Mexpol AI could not start",
-    "hint": "Check that Mexpol AI is allowed through Windows Firewall, then retry.",
-    "retry": "Retry connection"
+    "hint": "Run the checks below, allow Windows Firewall when prompted, then retry.",
+    "retry": "Retry connection",
+    "recheck": "Recheck",
+    "firewallFix": "Fix Windows Firewall",
+    "fixing": "Requesting administrator...",
+    "loopback": "Local core port 3000",
+    "firewall": "Windows Firewall rule",
+    "bundle": "Bundled core files",
+    "ok": "OK",
+    "allowed": "Allowed",
+    "missing": "Missing / blocked",
+    "unavailable": "Not applicable"
   },
   "updater": {
     "gateTitle": "No connection to the Updater Client",
@@ -247,6 +257,21 @@
       "runWizard": "Run setup wizard again",
       "logFolder": "Log folder",
       "version": "Application version"
+    },
+    "connection": {
+      "title": "Local Connection & Firewall",
+      "subtitle": "Check the local core port and Windows Firewall rule, or request administrator access to fix them.",
+      "checkNow": "Check connection",
+      "fixFirewall": "Fix Windows Firewall",
+      "fixing": "Requesting administrator...",
+      "loopback": "Local core reachable",
+      "firewall": "Windows Firewall rule",
+      "manifest": "Update feed",
+      "ok": "OK",
+      "blocked": "Blocked",
+      "allowed": "Allowed",
+      "missing": "Missing",
+      "unavailable": "Not applicable"
     },
     "updates": {
       "title": "Software Updates",

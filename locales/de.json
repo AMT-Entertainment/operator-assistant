@@ -36,8 +36,18 @@
   "loading": {
     "title": "Lokaler Mexpol AI Kern wird gestartet...",
     "failed": "Mexpol AI konnte nicht gestartet werden",
-    "hint": "Prüfen Sie, ob Mexpol AI in der Windows-Firewall zugelassen ist, und versuchen Sie es erneut.",
-    "retry": "Verbindung erneut versuchen"
+    "hint": "Führen Sie die folgenden Prüfungen durch, erlauben Sie die Windows-Firewall bei der Aufforderung und versuchen Sie es erneut.",
+    "retry": "Verbindung erneut versuchen",
+    "recheck": "Erneut prüfen",
+    "firewallFix": "Windows-Firewall reparieren",
+    "fixing": "Administrator wird angefordert...",
+    "loopback": "Lokaler Kern Port 3000",
+    "firewall": "Windows-Firewall-Regel",
+    "bundle": "Gebündelte Kerndateien",
+    "ok": "OK",
+    "allowed": "Erlaubt",
+    "missing": "Fehlt / blockiert",
+    "unavailable": "Nicht zutreffend"
   },
   "updater": {
     "gateTitle": "Keine Verbindung zum Updater-Client",
@@ -247,6 +257,21 @@
       "runWizard": "Einrichtungsassistent erneut starten",
       "logFolder": "Protokollordner",
       "version": "Programmversion"
+    },
+    "connection": {
+      "title": "Lokale Verbindung & Firewall",
+      "subtitle": "Lokalen Kernport und Windows-Firewall-Regel prüfen oder Administratorzugriff zur Reparatur anfordern.",
+      "checkNow": "Verbindung prüfen",
+      "fixFirewall": "Windows-Firewall reparieren",
+      "fixing": "Administrator wird angefordert...",
+      "loopback": "Lokaler Kern erreichbar",
+      "firewall": "Windows-Firewall-Regel",
+      "manifest": "Update-Feed",
+      "ok": "OK",
+      "blocked": "Blockiert",
+      "allowed": "Erlaubt",
+      "missing": "Fehlt",
+      "unavailable": "Nicht zutreffend"
     },
     "updates": {
       "title": "Programm-Updates",

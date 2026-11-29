@@ -12,7 +12,12 @@ import type {
   ModelProfileConfig,
   ModelProfileId,
 } from "../../core/models";
-import { apiFetch } from "../../core/api";
+import { invoke } from "@tauri-apps/api/core";
+import { apiFetch, isTauriRuntime } from "../../core/api";
+import type {
+  FirewallFixResult,
+  StartupDiagnostics,
+} from "../../core/diagnostics-types";
 import type { OfflineVoiceStatus } from "../../core/stt-fallback";
 import type { UpdateStateInfo } from "../../core/updater";
 import type {
@@ -145,6 +150,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [loaded, setLoaded] = useState(false);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [bootstrapAttempt, setBootstrapAttempt] = useState(0);
+  const [startupDiagnostics, setStartupDiagnostics] = useState<StartupDiagnostics | null>(null);
+  const [firewallFixing, setFirewallFixing] = useState(false);
+  const [firewallMessage, setFirewallMessage] = useState<string | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [showWizard, setShowWizard] = useState(false);
   const [activePage, setActivePage] = useState<ActivePage>("chat");
@@ -226,9 +234,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const retryBootstrap = useCallback(() => {
     setBootstrapError(null);
+    setFirewallMessage(null);
     setLoaded(false);
     setBootstrapAttempt((n) => n + 1);
   }, []);
+
+  const runStartupDiagnostics = useCallback(async (): Promise<StartupDiagnostics | null> => {
+    try {
+      const data = isTauriRuntime()
+        ? await invoke<StartupDiagnostics>("diagnose_startup")
+        : ((await (await apiFetch("/api/cmd/diagnostics")).json()) as StartupDiagnostics);
+      setStartupDiagnostics(data);
+      return data;
+    } catch (err) {
+      setFirewallMessage(String(err));
+      return null;
+    }
+  }, []);
+
+  const fixWindowsFirewall = useCallback(async (): Promise<void> => {
+    setFirewallFixing(true);
+    setFirewallMessage(null);
+    try {
+      const result = isTauriRuntime()
+        ? await invoke<FirewallFixResult>("fix_firewall")
+        : ((await (
+            await apiFetch("/api/cmd/network/fix-firewall", { method: "POST" })
+          ).json()) as FirewallFixResult);
+      setFirewallMessage(result.message);
+      if (result.rule) {
+        setStartupDiagnostics((prev) =>
+          prev ? { ...prev, firewallRule: result.rule as StartupDiagnostics["firewallRule"] } : prev
+        );
+      }
+      if (result.ok) {
+        retryBootstrap();
+      } else {
+        void runStartupDiagnostics();
+      }
+    } catch (err) {
+      setFirewallMessage(String(err));
+    } finally {
+      setFirewallFixing(false);
+    }
+  }, [retryBootstrap, runStartupDiagnostics]);
 
   // Load bootstrap state. The local core now binds port 3000 before indexing,
   // so these retries only cover sidecar startup, not a long indexing pass.
@@ -300,6 +349,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
           } else {
             setBootstrapError("Failed to connect to the local Mexpol AI core.");
+            void runStartupDiagnostics();
           }
         });
     };
@@ -310,7 +360,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       active = false;
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
-  }, [pushToast, bootstrapAttempt]);
+  }, [pushToast, bootstrapAttempt, runStartupDiagnostics]);
 
   // Apply theme, accent color, font scale, motion mode, and window visibility pause
   useEffect(() => {
@@ -1303,17 +1353,99 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return (
       <div className="flex h-screen items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         {bootstrapError ? (
-          <div className="max-w-md space-y-4 px-6 text-center">
+          <div className="max-w-lg space-y-4 px-6 text-center">
             <h1 className="font-display text-xl font-bold">{t("loading.failed")}</h1>
             <p className="text-sm text-[var(--text-secondary)]">{bootstrapError}</p>
             <p className="text-xs text-[var(--text-muted)]">{t("loading.hint")}</p>
-            <button
-              type="button"
-              onClick={retryBootstrap}
-              className="min-h-[44px] rounded-xl bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-fg)] cursor-pointer"
-            >
-              {t("loading.retry")}
-            </button>
+
+            {startupDiagnostics && (
+              <div className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5 text-left text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[var(--text-secondary)]">{t("loading.loopback")}</span>
+                  <span
+                    className={
+                      startupDiagnostics.loopbackReachable
+                        ? "text-[var(--status-ok)]"
+                        : "text-[var(--status-critical)]"
+                    }
+                  >
+                    {startupDiagnostics.loopbackReachable
+                      ? t("loading.ok")
+                      : t("loading.missing")}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[var(--text-secondary)]">{t("loading.firewall")}</span>
+                  <span
+                    className={
+                      !startupDiagnostics.firewallRule.supported
+                        ? "text-[var(--text-muted)]"
+                        : startupDiagnostics.firewallRule.present &&
+                            startupDiagnostics.firewallRule.enabled !== false
+                          ? "text-[var(--status-ok)]"
+                          : "text-[var(--status-critical)]"
+                    }
+                  >
+                    {!startupDiagnostics.firewallRule.supported
+                      ? t("loading.unavailable")
+                      : startupDiagnostics.firewallRule.present &&
+                          startupDiagnostics.firewallRule.enabled !== false
+                        ? t("loading.allowed")
+                        : t("loading.missing")}
+                  </span>
+                </div>
+                {typeof startupDiagnostics.serverBundleExists === "boolean" && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[var(--text-secondary)]">{t("loading.bundle")}</span>
+                    <span
+                      className={
+                        startupDiagnostics.serverBundleExists
+                          ? "text-[var(--status-ok)]"
+                          : "text-[var(--status-critical)]"
+                      }
+                    >
+                      {startupDiagnostics.serverBundleExists
+                        ? t("loading.ok")
+                        : t("loading.missing")}
+                    </span>
+                  </div>
+                )}
+                {startupDiagnostics.suggestions?.map((suggestion) => (
+                  <p key={suggestion} className="text-[var(--text-muted)]">
+                    • {suggestion}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {firewallMessage && (
+              <p className="text-xs text-[var(--text-secondary)]">{firewallMessage}</p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => void runStartupDiagnostics()}
+                className="min-h-[44px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] cursor-pointer"
+              >
+                {t("loading.recheck")}
+              </button>
+              <button
+                type="button"
+                disabled={firewallFixing}
+                onClick={() => void fixWindowsFirewall()}
+                className="min-h-[44px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
+              >
+                {firewallFixing ? t("loading.fixing") : t("loading.firewallFix")}
+              </button>
+              <button
+                type="button"
+                onClick={retryBootstrap}
+                className="min-h-[44px] rounded-xl bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-fg)] cursor-pointer"
+              >
+                {t("loading.retry")}
+              </button>
+            </div>
           </div>
         ) : (
           <div className="space-y-3 text-center">

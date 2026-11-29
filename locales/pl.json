@@ -36,8 +36,18 @@
   "loading": {
     "title": "Uruchamianie lokalnego rdzenia Mexpol AI...",
     "failed": "Nie udało się uruchomić Mexpol AI",
-    "hint": "Sprawdź, czy Mexpol AI jest dozwolony w Zaporze Windows, i spróbuj ponownie.",
-    "retry": "Spróbuj ponownie"
+    "hint": "Wykonaj poniższe sprawdzenia, zezwól Zaporze Windows po monicie i spróbuj ponownie.",
+    "retry": "Spróbuj ponownie",
+    "recheck": "Sprawdź ponownie",
+    "firewallFix": "Napraw Zaporę Windows",
+    "fixing": "Żądanie uprawnień administratora...",
+    "loopback": "Port 3000 lokalnego rdzenia",
+    "firewall": "Reguła Zapory Windows",
+    "bundle": "Pakiety rdzenia",
+    "ok": "OK",
+    "allowed": "Dozwolone",
+    "missing": "Brak / zablokowane",
+    "unavailable": "Nie dotyczy"
   },
   "updater": {
     "gateTitle": "Brak połączenia z klientem aktualizacji",
@@ -247,6 +257,21 @@
       "runWizard": "Uruchom kreator ponownie",
       "logFolder": "Folder logów",
       "version": "Wersja aplikacji"
+    },
+    "connection": {
+      "title": "Połączenie lokalne i zapora",
+      "subtitle": "Sprawdź port lokalnego rdzenia i regułę Zapory Windows lub poproś o uprawnienia administratora.",
+      "checkNow": "Sprawdź połączenie",
+      "fixFirewall": "Napraw Zaporę Windows",
+      "fixing": "Żądanie uprawnień administratora...",
+      "loopback": "Lokalny rdzeń osiągalny",
+      "firewall": "Reguła Zapory Windows",
+      "manifest": "Kanał aktualizacji",
+      "ok": "OK",
+      "blocked": "Zablokowane",
+      "allowed": "Dozwolone",
+      "missing": "Brak",
+      "unavailable": "Nie dotyczy"
     },
     "updates": {
       "title": "Aktualizacje aplikacji",

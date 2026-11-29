@@ -1,6 +1,6 @@
 [package]
 name = "operator-assistant"
-version = "1.0.4"
+version = "1.0.5"
 description = "Glove-first shop-floor AI assistant for machine operators"
 authors = ["Shop-Floor Engineering"]
 edition = "2021"

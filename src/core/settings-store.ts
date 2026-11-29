@@ -4,6 +4,14 @@ import path from "node:path";
 import type { AppLanguage, AppSettings, VoiceLanguage } from "./types.ts";
 import { logger } from "./logger.ts";
 
+/**
+ * Public, updates-only repository. The application source stays private;
+ * only release assets and latest.json are published here so the shipped app
+ * can check for updates without shipping any GitHub credentials.
+ */
+export const DEFAULT_UPDATE_MANIFEST_URL =
+  "https://github.com/AMT-Entertainment/operator-assistant-updates";
+
 export function getAppDataDir(): string {
   const custom = process.env.OPERATOR_APPDATA_DIR;
   if (custom) {
@@ -44,7 +52,7 @@ export function createDefaultSettings(): AppSettings {
       launchOnStartup: false,
       kioskFullscreen: false,
       autoUpdateCheck: true,
-      updateManifestUrl: "",
+      updateManifestUrl: DEFAULT_UPDATE_MANIFEST_URL,
     },
     ai: {
       defaultMode: "fast",

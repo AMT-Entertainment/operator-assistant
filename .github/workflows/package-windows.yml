@@ -43,6 +43,42 @@ jobs:
       - name: Build NSIS and MSI installers
         run: npx tauri build --target x86_64-pc-windows-msvc
 
+      - name: Prepare release assets and installer update manifest
+        shell: pwsh
+        env:
+          UPDATES_REPO: AMT-Entertainment/operator-assistant-updates
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = $env:GITHUB_REF_NAME
+          if (-not $tag) { throw "GITHUB_REF_NAME is not set" }
+          $version = $tag -replace '^v', ''
+          $nsisDir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis"
+          $msiDir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi"
+          $nsis = Get-ChildItem -Path $nsisDir -Filter "*.exe" | Select-Object -First 1
+          $msi = Get-ChildItem -Path $msiDir -Filter "*.msi" | Select-Object -First 1
+          if (-not $nsis) { throw "NSIS installer was not built" }
+
+          New-Item -ItemType Directory -Force "release-assets" | Out-Null
+          $exeName = "Mexpol-AI-$version-x64-setup.exe"
+          $msiName = "Mexpol-AI-$version-x64-en-US.msi"
+          Copy-Item $nsis.FullName "release-assets/$exeName"
+          if ($msi) { Copy-Item $msi.FullName "release-assets/$msiName" }
+
+          $sha = (Get-FileHash -Algorithm SHA256 "release-assets/$exeName").Hash.ToLowerInvariant()
+          $size = (Get-Item "release-assets/$exeName").Length
+          $downloadUrl = "https://github.com/{0}/releases/download/{1}/{2}" -f $env:UPDATES_REPO, $tag, $exeName
+          $latest = [ordered]@{
+            version     = $version
+            notes       = "Mexpol AI $tag Windows installer"
+            pubDate     = [DateTime]::UtcNow.ToString("o")
+            url         = $downloadUrl
+            sha256      = $sha
+            sizeBytes   = $size
+            packageType = "installer"
+          }
+          $latest | ConvertTo-Json -Depth 4 | Set-Content -Path "release-assets/latest.json" -Encoding utf8
+          Write-Host "Prepared $exeName ($size bytes, sha256 $sha)"
+
       - name: Upload installers as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -50,11 +86,30 @@ jobs:
           path: |
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+            release-assets/latest.json
 
-      - name: Attach installers to GitHub Release
+      - name: Publish update assets to the public updates repository
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.UPDATES_REPO_TOKEN }}
+          UPDATES_REPO: AMT-Entertainment/operator-assistant-updates
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag -replace '^v', ''
+          $assets = @(
+            "release-assets/Mexpol-AI-$version-x64-setup.exe",
+            "release-assets/latest.json"
+          )
+          $msiPath = "release-assets/Mexpol-AI-$version-x64-en-US.msi"
+          if (Test-Path $msiPath) { $assets += $msiPath }
+
+          gh release view $tag --repo $env:UPDATES_REPO 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --repo $env:UPDATES_REPO --clobber
+          } else {
+            gh release create $tag @assets --repo $env:UPDATES_REPO `
+              --title "Mexpol AI $tag" `
+              --notes "Public update feed for Mexpol AI $tag. Source code remains in the private operator-assistant repository."
+          }

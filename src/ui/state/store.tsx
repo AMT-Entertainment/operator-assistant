@@ -6,7 +6,6 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import type {
   ApiKeyStatus,
   ModelAvailabilityState,
@@ -77,9 +76,6 @@ interface AppContextValue {
   logDir: string;
   sampleDataPath: string;
   updateState: UpdateStateInfo | null;
-  updaterGateOpen: boolean;
-  continueWithoutUpdater: () => void;
-  quitApplication: () => Promise<void>;
   sttCaps: SttCapabilities;
   isOffline: boolean;
 
@@ -175,7 +171,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [logDir, setLogDir] = useState("");
   const [sampleDataPath, setSampleDataPath] = useState("");
   const [updateState, setUpdateState] = useState<UpdateStateInfo | null>(null);
-  const [updaterGateOpen, setUpdaterGateOpen] = useState(false);
   const [isOffline, setIsOffline] = useState(typeof navigator !== "undefined" ? !navigator.onLine : false);
 
   const [sessions, setSessions] = useState<ChatSessionRecord[]>([]);
@@ -211,6 +206,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const abortRef = useRef<AbortController | null>(null);
   const sttRef = useRef<SttProvider | null>(null);
   const lastTapRef = useRef<number>(0);
+  const backgroundUpdateStartedRef = useRef(false);
 
   const pushToast = useCallback((level: ToastItem["level"], text: string) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -224,18 +220,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const continueWithoutUpdater = useCallback(() => {
-    setUpdaterGateOpen(false);
-  }, []);
-
-  const quitApplication = useCallback(async () => {
-    try {
-      await getCurrentWindow().close();
-    } catch {
-      window.close();
-    }
   }, []);
 
   // Load bootstrap state. Retry briefly so the packaged app can wait for its
@@ -274,13 +258,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           const updater = data.updateState as UpdateStateInfo | undefined;
           if (updater) setUpdateState(updater);
-          setUpdaterGateOpen(
-            Boolean(
-              s.general.autoUpdateCheck &&
-                (!s.general.updateManifestUrl ||
-                  (updater && (!updater.manifestUrl || updater.phase === "error")))
-            )
-          );
 
           setActiveMachine(s.calculation.defaultMachine || "ALL");
           setModelMode(s.ai.defaultMode || "fast");
@@ -488,7 +465,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const checkForUpdates = useCallback(
-    async (manifestUrl?: string): Promise<UpdateStateInfo | null> => {
+    async (manifestUrl?: string, quiet = false): Promise<UpdateStateInfo | null> => {
       setUpdateState((prev) => (prev ? { ...prev, phase: "checking", lastError: null } : prev));
       const res = await apiFetch("/api/cmd/updates/check", {
         method: "POST",
@@ -497,22 +474,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       const data = await res.json();
       if (data.updateState) setUpdateState(data.updateState as UpdateStateInfo);
-      if (!res.ok) {
-        pushToast("error", String(data.error ?? "Update check failed."));
-      } else if (data.updateState?.phase === "error" && data.updateState?.lastError) {
-        pushToast("error", String(data.updateState.lastError));
-      } else if (data.updateState?.availableUpdate) {
-        pushToast(
-          "info",
-          translate(settings?.general.language ?? "en", "settings.updates.available", {
-            version: data.updateState.availableUpdate.version,
-          })
-        );
+      if (!quiet) {
+        if (!res.ok) {
+          pushToast("error", String(data.error ?? "Update check failed."));
+        } else if (data.updateState?.phase === "error" && data.updateState?.lastError) {
+          pushToast("error", String(data.updateState.lastError));
+        } else if (data.updateState?.availableUpdate) {
+          pushToast(
+            "info",
+            translate(settings?.general.language ?? "en", "settings.updates.available", {
+              version: data.updateState.availableUpdate.version,
+            })
+          );
+        }
       }
       return (data.updateState as UpdateStateInfo) ?? null;
     },
     [pushToast, settings?.general.language]
   );
+
+  // Start the app first (including the first-run setup wizard). Only once the
+  // wizard is out of the way do we quietly probe the network and check the
+  // public update feed in the background. Nothing here blocks the UI.
+  useEffect(() => {
+    if (
+      !loaded ||
+      showWizard ||
+      !settings?.general.autoUpdateCheck ||
+      backgroundUpdateStartedRef.current
+    ) {
+      return;
+    }
+    backgroundUpdateStartedRef.current = true;
+
+    void apiFetch("/api/cmd/network/test", { method: "POST" })
+      .then((r) => r.json())
+      .then((net) => {
+        if (net.modelAvailability) setModelAvailability(net.modelAvailability);
+      })
+      .catch(() => {});
+
+    void checkForUpdates(undefined, true).then((state) => {
+      if (state?.phase === "error") {
+        pushToast(
+          "warn",
+          translate(settings?.general.language ?? "en", "updater.backgroundError")
+        );
+      }
+    });
+  }, [
+    loaded,
+    showWizard,
+    settings?.general.autoUpdateCheck,
+    settings?.general.language,
+    checkForUpdates,
+    pushToast,
+  ]);
 
   const downloadAndInstallUpdate = useCallback(async (): Promise<UpdateStateInfo | null> => {
     setUpdateState((prev) =>
@@ -1312,9 +1329,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logDir,
         sampleDataPath,
         updateState,
-        updaterGateOpen,
-        continueWithoutUpdater,
-        quitApplication,
         sttCaps,
         isOffline,
         sessions,
@@ -1369,43 +1383,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }}
     >
       {children}
-      {updaterGateOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="updater-gate-title"
-          data-testid="updater-gate"
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4"
-        >
-          <div className="absolute inset-0 bg-black/70" aria-hidden="true" />
-          <div className="relative w-full max-w-md rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 space-y-4 shadow-xl">
-            <h2
-              id="updater-gate-title"
-              className="font-display text-xl font-bold text-[var(--text-primary)]"
-            >
-              {t("updater.gateTitle")}
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)]">{t("updater.gateMessage")}</p>
-            <div className="flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => void quitApplication()}
-                className="min-h-[44px] rounded-xl border border-[var(--border-hairline)] px-4 text-sm font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                {t("updater.quit")}
-              </button>
-              <button
-                type="button"
-                data-testid="updater-continue-button"
-                onClick={continueWithoutUpdater}
-                className="min-h-[44px] rounded-xl bg-[var(--accent)] px-4 text-sm font-bold text-[var(--accent-fg)] cursor-pointer"
-              >
-                {t("updater.continue")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </AppContext.Provider>
   );
 };

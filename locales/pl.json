@@ -35,7 +35,8 @@
   },
   "updater": {
     "gateTitle": "Brak połączenia z klientem aktualizacji",
-    "gateMessage": "Nie skonfigurowano adresu aktualizacji lub serwer aktualizacji jest nieosiągalny. Możesz kontynuować pracę bez aktualizacji lub zakończyć program.",
+    "gateMessage": "Nie można połączyć się z serwerem aktualizacji. Aplikacja działa dalej; możesz spróbować ponownie w Ustawieniach.",
+    "backgroundError": "Brak połączenia z klientem aktualizacji – spróbujemy ponownie przy następnym uruchomieniu.",
     "continue": "Kontynuuj",
     "quit": "Zakończ"
   },

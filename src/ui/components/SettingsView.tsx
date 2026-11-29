@@ -436,7 +436,7 @@ export const SettingsView: React.FC = () => {
                   data-testid="app-installed-version"
                   className="font-mono-tabular text-sm font-semibold text-[var(--text-primary)]"
                 >
-                  v{updateState?.currentVersion ?? "1.0.0"}
+                  v{updateState?.currentVersion ?? "1.0.1"}
                 </span>
               </FieldWrapper>
 

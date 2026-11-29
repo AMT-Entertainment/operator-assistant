@@ -35,7 +35,8 @@
   },
   "updater": {
     "gateTitle": "No connection to the Updater Client",
-    "gateMessage": "No update URL is configured or the update server could not be reached. You can continue using the app without updates, or quit.",
+    "gateMessage": "The update feed could not be reached. The app will keep working; you can retry from Settings.",
+    "backgroundError": "No connection to the Updater Client — update check will retry at next start.",
     "continue": "Continue",
     "quit": "Quit"
   },

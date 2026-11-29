@@ -8,7 +8,11 @@ import { NimLlmClient, isApiKeyConfigured } from "./llm-client.ts";
 import { logger, getLogDir } from "./logger.ts";
 import { MODEL_PROFILES, type ModelProfileId } from "./models.ts";
 import { BASE_SYSTEM_PROMPT } from "./prompts.ts";
-import { SettingsStore, getDefaultDataFolder } from "./settings-store.ts";
+import {
+  DEFAULT_UPDATE_MANIFEST_URL,
+  SettingsStore,
+  getDefaultDataFolder,
+} from "./settings-store.ts";
 import {
   inspectOfflineVoiceStatus,
   synthesizeWithOfflinePiper,
@@ -51,14 +55,10 @@ export async function initializeCore(): Promise<CoreContext> {
   const llmClient = new NimLlmClient(toolExecutor);
   const updater = new UpdateManager();
 
-  // Check model catalog and key validity asynchronously so startup stays < 2s
+  // Check model catalog and key validity asynchronously so startup stays < 2s.
+  // Update checks are intentionally triggered by the UI after the app (and the
+  // first-run setup wizard) is visible, never during core startup.
   void llmClient.checkModels(6000).then(() => llmClient.verifyApiKey(6000));
-
-  const configuredManifestUrl =
-    settings.general.updateManifestUrl || process.env.MEXPOL_UPDATE_MANIFEST_URL || "";
-  if (settings.general.autoUpdateCheck && configuredManifestUrl) {
-    void updater.checkForUpdates(configuredManifestUrl);
-  }
 
   return { settingsStore, db, indexer, toolExecutor, llmClient, updater };
 }
@@ -353,9 +353,11 @@ export function createCommandRouter(ctx: CoreContext): Router {
       const { manifestUrl } = (req.body ?? {}) as { manifestUrl?: string };
       const settings = ctx.settingsStore.getAll();
       const targetUrl =
-        typeof manifestUrl === "string"
+        typeof manifestUrl === "string" && manifestUrl.trim()
           ? manifestUrl
-          : settings.general.updateManifestUrl || process.env.MEXPOL_UPDATE_MANIFEST_URL || "";
+          : settings.general.updateManifestUrl ||
+            process.env.MEXPOL_UPDATE_MANIFEST_URL ||
+            DEFAULT_UPDATE_MANIFEST_URL;
       const updateState = await ctx.updater.checkForUpdates(targetUrl);
       res.json({ updateState });
     } catch (err) {

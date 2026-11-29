@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -227,7 +228,38 @@ export function readBaseAppVersion(): string {
   } catch {
     // fallback below
   }
-  return "1.0.0";
+  return "1.0.1";
+}
+
+/** Keeps the staged Windows installer runnable by giving it its real extension. */
+function installerExtensionForUrl(rawUrl: string): ".exe" | ".msi" {
+  try {
+    const pathname = new URL(rawUrl).pathname.toLowerCase();
+    if (pathname.endsWith(".msi")) return ".msi";
+  } catch {
+    // Fall through to the NSIS executable default.
+  }
+  return ".exe";
+}
+
+function launchInstaller(stagedPath: string): void {
+  if (process.platform !== "win32") return;
+  const isMsi = path.extname(stagedPath).toLowerCase() === ".msi";
+  const child = isMsi
+    ? spawn("msiexec", ["/i", stagedPath, "/qb"], {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: false,
+      })
+    : spawn(stagedPath, [], {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: false,
+      });
+  child.on("error", () => {
+    // The staged installer is kept on disk; the user can run it manually.
+  });
+  child.unref();
 }
 
 function assertSafeChildPath(baseDir: string, relativeEntry: string): string {
@@ -516,7 +548,8 @@ export class UpdateManager {
         );
       }
 
-      const ext = target.packageType === "installer" ? ".bin" : ".zip";
+      const ext =
+        target.packageType === "installer" ? installerExtensionForUrl(target.url) : ".zip";
       const fileName = `mexpol-ai-${target.version}${ext}`;
       const stagedPath = assertSafeChildPath(this.stagingDir, fileName);
       fs.writeFileSync(stagedPath, fullBuffer);
@@ -562,6 +595,11 @@ export class UpdateManager {
         fs.rmSync(releaseDir, { recursive: true, force: true });
         fs.mkdirSync(releaseDir, { recursive: true });
         this.extractZipSafely(payload, releaseDir);
+      } else {
+        // Installer packages (NSIS .exe / MSI) are launched from their staged
+        // file. Keep the verified file on disk so it can be run again if the
+        // user dismisses the OS installer dialog.
+        launchInstaller(stagedPath);
       }
 
       const prevVersion = this.state.currentVersion;
@@ -579,13 +617,13 @@ export class UpdateManager {
         previousVersion: prevVersion,
         phase: "installed",
         availableUpdate: null,
-        stagedFilePath: null,
+        stagedFilePath: target.packageType === "installer" ? stagedPath : null,
         restartRecommended: true,
         lastError: null,
         history: [entry, ...this.state.history].slice(0, 20),
       };
       this.savePersisted();
-      fs.rmSync(stagedPath, { force: true });
+      if (target.packageType === "zip") fs.rmSync(stagedPath, { force: true });
       logger.info("Updater", `Installed Mexpol AI v${target.version} (from v${prevVersion})`);
       return this.getState();
     } catch (err) {

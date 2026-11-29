@@ -9,7 +9,7 @@ import { createCommandRouter, type CoreContext } from "./command-api";
 import { AppDatabase } from "./db";
 import { DataIndexer } from "./indexer";
 import { NimLlmClient } from "./llm-client";
-import { SettingsStore } from "./settings-store";
+import { DEFAULT_UPDATE_MANIFEST_URL, SettingsStore } from "./settings-store";
 import { ToolExecutor } from "./tools";
 import { UpdateManager } from "./updater";
 import type { AppSettings, ChatMessageRecord } from "./types";
@@ -130,7 +130,7 @@ test("settings reset keeps language, chats, favorites, and setup but restores ot
     assert.equal(settings.setupCompleted, true);
     assert.equal(settings.appearance.theme, "dark");
     assert.equal(settings.appearance.accentColor, "#FF7A1A");
-    assert.equal(settings.general.updateManifestUrl, "");
+    assert.equal(settings.general.updateManifestUrl, DEFAULT_UPDATE_MANIFEST_URL);
     assert.equal(ctx.db.listSessions().length, 1);
     assert.equal(ctx.db.listFavorites().length, 1);
     assert.equal(ctx.db.listWrongAnswerReports().length, 1);

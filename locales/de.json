@@ -35,7 +35,8 @@
   },
   "updater": {
     "gateTitle": "Keine Verbindung zum Updater-Client",
-    "gateMessage": "Es ist keine Update-URL konfiguriert oder der Update-Server ist nicht erreichbar. Sie können die App ohne Updates weiterverwenden oder beenden.",
+    "gateMessage": "Der Update-Server ist nicht erreichbar. Die App funktioniert weiter; Sie können es in den Einstellungen erneut versuchen.",
+    "backgroundError": "Keine Verbindung zum Updater-Client – die Aktualisierung wird beim nächsten Start erneut versucht.",
     "continue": "Weiter",
     "quit": "Beenden"
   },

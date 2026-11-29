@@ -28,7 +28,7 @@ jobs:
           targets: x86_64-pc-windows-msvc
 
       - name: Install frontend and Tauri CLI dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build frontend and local core bundle
         run: npm run build:all

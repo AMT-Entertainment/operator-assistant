@@ -3,7 +3,11 @@ import express from "express";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { createCommandRouter, initializeCore } from "./src/core/command-api.ts";
+import {
+  createCommandRouter,
+  initializeCore,
+  type CoreContext,
+} from "./src/core/command-api.ts";
 import { logger } from "./src/core/logger.ts";
 
 const NO_HMR_VITE_CLIENT = `
@@ -113,8 +117,24 @@ async function startServer(): Promise<void> {
     next();
   });
 
-  const core = await initializeCore();
-  app.use("/api", createCommandRouter(core));
+  let core: CoreContext | null = null;
+  const distDir = path.resolve(process.cwd(), "dist");
+
+  // Start listening before indexing the data folder. The packaged WebView can
+  // then connect immediately, while /api requests wait for the core with a
+  // clear 503 instead of hanging on a connection that does not exist yet.
+  app.get("/api/cmd/health", (_req, res) => {
+    res.json({ status: core ? "ready" : "starting" });
+  });
+  app.use("/api", (req, res, next) => {
+    if (!core) {
+      res.status(503).json({ error: "Core is starting" });
+      return;
+    }
+    next();
+  });
+
+  const coreReady = initializeCore();
 
   if (!isProd) {
     if (hmrDisabled) {
@@ -136,22 +156,34 @@ async function startServer(): Promise<void> {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), "dist");
     app.use(express.static(distDir));
-    app.get("*", (_req, res) => {
-      const indexHtml = path.join(distDir, "index.html");
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
-        res.status(404).send("Build artifacts not found. Run npm run build first.");
-      }
-    });
   }
 
   httpServer.listen(port, "0.0.0.0", () => {
     logger.info("Server", `Mexpol AI listening on http://localhost:${port}`);
     console.log(`Mexpol AI running on http://localhost:${port}`);
   });
+
+  void coreReady
+    .then((ctx) => {
+      core = ctx;
+      app.use("/api", createCommandRouter(ctx));
+      if (isProd) {
+        app.get("*", (_req, res) => {
+          const indexHtml = path.join(distDir, "index.html");
+          if (fs.existsSync(indexHtml)) {
+            res.sendFile(indexHtml);
+          } else {
+            res.status(404).send("Build artifacts not found. Run npm run build first.");
+          }
+        });
+      }
+      logger.info("Server", "Local core ready");
+    })
+    .catch((err) => {
+      console.error("Failed to initialize Mexpol AI core:", err);
+      process.exit(1);
+    });
 }
 
 startServer().catch((err) => {

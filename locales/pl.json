@@ -33,6 +33,12 @@
     "enabled": "Włączone",
     "disabled": "Wyłączone"
   },
+  "loading": {
+    "title": "Uruchamianie lokalnego rdzenia Mexpol AI...",
+    "failed": "Nie udało się uruchomić Mexpol AI",
+    "hint": "Sprawdź, czy Mexpol AI jest dozwolony w Zaporze Windows, i spróbuj ponownie.",
+    "retry": "Spróbuj ponownie"
+  },
   "updater": {
     "gateTitle": "Brak połączenia z klientem aktualizacji",
     "gateMessage": "Nie można połączyć się z serwerem aktualizacji. Aplikacja działa dalej; możesz spróbować ponownie w Ustawieniach.",

@@ -143,6 +143,8 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [loaded, setLoaded] = useState(false);
+  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [bootstrapAttempt, setBootstrapAttempt] = useState(0);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [showWizard, setShowWizard] = useState(false);
   const [activePage, setActivePage] = useState<ActivePage>("chat");
@@ -222,8 +224,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Load bootstrap state. Retry briefly so the packaged app can wait for its
-  // local Node core sidecar to bind port 3000.
+  const retryBootstrap = useCallback(() => {
+    setBootstrapError(null);
+    setLoaded(false);
+    setBootstrapAttempt((n) => n + 1);
+  }, []);
+
+  // Load bootstrap state. The local core now binds port 3000 before indexing,
+  // so these retries only cover sidecar startup, not a long indexing pass.
+  // If it still cannot connect, show a retry screen instead of an endless spinner.
   useEffect(() => {
     let active = true;
     let retryTimer: number | undefined;
@@ -258,6 +267,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           const updater = data.updateState as UpdateStateInfo | undefined;
           if (updater) setUpdateState(updater);
+          setBootstrapError(null);
 
           setActiveMachine(s.calculation.defaultMachine || "ALL");
           setModelMode(s.ai.defaultMode || "fast");
@@ -283,10 +293,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .catch(() => {
           if (!active) return;
-          if (attempt < 30) {
-            retryTimer = window.setTimeout(() => loadBootstrap(attempt + 1), 250);
+          if (attempt < 80) {
+            retryTimer = window.setTimeout(
+              () => loadBootstrap(attempt + 1),
+              attempt < 10 ? 250 : 500
+            );
           } else {
-            pushToast("error", "Failed to connect to local Mexpol AI core.");
+            setBootstrapError("Failed to connect to the local Mexpol AI core.");
           }
         });
     };
@@ -297,7 +310,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       active = false;
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
-  }, [pushToast]);
+  }, [pushToast, bootstrapAttempt]);
 
   // Apply theme, accent color, font scale, motion mode, and window visibility pause
   useEffect(() => {
@@ -1289,12 +1302,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   if (!loaded || !settings) {
     return (
       <div className="flex h-screen items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-        <div className="space-y-3 text-center">
-          <div className="h-2 w-48 overflow-hidden rounded-full bg-[var(--bg-elevated)] mx-auto">
-            <div className="h-full w-1/2 bg-[var(--accent)] anim-topbar-shimmer" />
+        {bootstrapError ? (
+          <div className="max-w-md space-y-4 px-6 text-center">
+            <h1 className="font-display text-xl font-bold">{t("loading.failed")}</h1>
+            <p className="text-sm text-[var(--text-secondary)]">{bootstrapError}</p>
+            <p className="text-xs text-[var(--text-muted)]">{t("loading.hint")}</p>
+            <button
+              type="button"
+              onClick={retryBootstrap}
+              className="min-h-[44px] rounded-xl bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-fg)] cursor-pointer"
+            >
+              {t("loading.retry")}
+            </button>
           </div>
-          <p className="text-base text-[var(--text-secondary)]">Mexpol AI...</p>
-        </div>
+        ) : (
+          <div className="space-y-3 text-center">
+            <div className="h-2 w-48 overflow-hidden rounded-full bg-[var(--bg-elevated)] mx-auto">
+              <div className="h-full w-1/2 bg-[var(--accent)] anim-topbar-shimmer" />
+            </div>
+            <p className="text-base text-[var(--text-secondary)]">{t("loading.title")}</p>
+          </div>
+        )}
       </div>
     );
   }

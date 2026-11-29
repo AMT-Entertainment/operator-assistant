@@ -33,6 +33,12 @@
     "enabled": "Aktiv",
     "disabled": "Deaktiviert"
   },
+  "loading": {
+    "title": "Lokaler Mexpol AI Kern wird gestartet...",
+    "failed": "Mexpol AI konnte nicht gestartet werden",
+    "hint": "Prüfen Sie, ob Mexpol AI in der Windows-Firewall zugelassen ist, und versuchen Sie es erneut.",
+    "retry": "Verbindung erneut versuchen"
+  },
   "updater": {
     "gateTitle": "Keine Verbindung zum Updater-Client",
     "gateMessage": "Der Update-Server ist nicht erreichbar. Die App funktioniert weiter; Sie können es in den Einstellungen erneut versuchen.",

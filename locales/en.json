@@ -33,6 +33,12 @@
     "enabled": "Enabled",
     "disabled": "Disabled"
   },
+  "loading": {
+    "title": "Starting Mexpol AI local core...",
+    "failed": "Mexpol AI could not start",
+    "hint": "Check that Mexpol AI is allowed through Windows Firewall, then retry.",
+    "retry": "Retry connection"
+  },
   "updater": {
     "gateTitle": "No connection to the Updater Client",
     "gateMessage": "The update feed could not be reached. The app will keep working; you can retry from Settings.",

@@ -1,0 +1,64 @@
+[
+  {
+    "name": "tba_cycle_time",
+    "description": {
+      "en": "Calculate TBA cycle time per stroke from machine speed and cavities per stroke.",
+      "de": "Taktzeit pro Hub und Ausstoß der TBA aus Hubzahl und Kavitäten berechnen.",
+      "pl": "Oblicz czas cyklu na takt i wydajność TBA z prędkości oraz liczby gniazd."
+    },
+    "inputs": [
+      { "id": "strokes_per_min", "unit": "1/min", "min": 10, "max": 65, "default": 40 },
+      { "id": "cavities", "unit": "pcs", "min": 1, "max": 24, "default": 8 }
+    ],
+    "expression": "60 / strokes_per_min",
+    "output_unit": "s"
+  },
+  {
+    "name": "tba_batch_duration",
+    "description": {
+      "en": "Calculate total production batch run time in minutes for TBA.",
+      "de": "Gesamte Chargenlaufzeit in Minuten für die TBA berechnen.",
+      "pl": "Oblicz całkowity czas trwania partii w minutach dla maszyny TBA."
+    },
+    "inputs": [
+      { "id": "target_qty", "unit": "pcs", "min": 100, "max": 2000000, "default": 24000 },
+      { "id": "strokes_per_min", "unit": "1/min", "min": 10, "max": 65, "default": 40 },
+      { "id": "cavities", "unit": "pcs", "min": 1, "max": 24, "default": 8 },
+      { "id": "efficiency_pct", "unit": "%", "min": 50, "max": 100, "default": 90 }
+    ],
+    "expression": "target_qty / (strokes_per_min * cavities * (efficiency_pct / 100))",
+    "output_unit": "min"
+  },
+  {
+    "name": "tba_foil_length",
+    "description": {
+      "en": "Calculate required base foil length in meters including web scrap allowance.",
+      "de": "Benötigte Unterfolienlänge in Metern inklusive Anfahrverschnitt berechnen.",
+      "pl": "Oblicz wymaganą długość folii dolnej w metrach z naddatkiem rozruchowym."
+    },
+    "inputs": [
+      { "id": "target_qty", "unit": "pcs", "min": 100, "max": 2000000, "default": 24000 },
+      { "id": "cavities", "unit": "pcs", "min": 1, "max": 24, "default": 8 },
+      { "id": "pitch_mm", "unit": "mm", "min": 40, "max": 240, "default": 120 },
+      { "id": "scrap_pct", "unit": "%", "min": 0, "max": 25, "default": 4 }
+    ],
+    "expression": "((target_qty / cavities) * (pitch_mm / 1000)) * (1 + scrap_pct / 100)",
+    "output_unit": "m"
+  },
+  {
+    "name": "tba_foil_weight",
+    "description": {
+      "en": "Calculate foil roll mass in kg from web dimensions and polymer density.",
+      "de": "Folienrollenmasse in kg aus Bahnmaßen und Polymerdichte berechnen.",
+      "pl": "Oblicz masę rolki folii w kg z wymiarów wstęgi i gęstości polimeru."
+    },
+    "inputs": [
+      { "id": "length_m", "unit": "m", "min": 1, "max": 10000, "default": 374.4 },
+      { "id": "width_mm", "unit": "mm", "min": 160, "max": 340, "default": 280 },
+      { "id": "thickness_mm", "unit": "mm", "min": 0.15, "max": 0.80, "default": 0.25 },
+      { "id": "density_g_cm3", "unit": "g/cm3", "min": 0.85, "max": 2.2, "default": 1.38 }
+    ],
+    "expression": "length_m * (width_mm / 1000) * thickness_mm * density_g_cm3",
+    "output_unit": "kg"
+  }
+]

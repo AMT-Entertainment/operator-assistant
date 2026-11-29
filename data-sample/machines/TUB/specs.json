@@ -1,0 +1,21 @@
+{
+  "machine": "TUB",
+  "fullName": "Mexpol TUB Precision Tube Extrusion & Cutting Line",
+  "manufacturer": "Mexpol",
+  "maxLineSpeedMMin": 45,
+  "minLineSpeedMMin": 2,
+  "screwDiameterMm": 60,
+  "limits": {
+    "meltTempC": { "min": 165, "max": 245, "recommended": 205 },
+    "diePressureBar": { "min": 40, "max": 280, "recommended": 165 },
+    "outerDiameterMm": { "min": 6.0, "max": 65.0, "recommended": 25.0 },
+    "wallThicknessMm": { "min": 0.4, "max": 6.5, "recommended": 1.8 },
+    "pullerSpeedMMin": { "min": 2.0, "max": 45.0, "recommended": 18.0 },
+    "coolingBathTempC": { "min": 12, "max": 28, "recommended": 18 }
+  },
+  "safety": {
+    "maxDiePressureBar": 300,
+    "ruptureDiscBar": 320,
+    "emergencyStopCategory": "PL e / Cat 4"
+  }
+}

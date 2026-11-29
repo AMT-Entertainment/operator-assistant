@@ -1,0 +1,15 @@
+[package]
+name = "operator-assistant"
+version = "1.0.0"
+description = "Glove-first shop-floor AI assistant for machine operators"
+authors = ["Shop-Floor Engineering"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

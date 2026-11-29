@@ -1,0 +1,63 @@
+[
+  {
+    "name": "tub_line_throughput",
+    "description": {
+      "en": "Calculate extruded tube mass throughput in kg/h from outer diameter, wall thickness, density, and puller speed.",
+      "de": "Massendurchsatz der TUB-Linie in kg/h aus Außendurchmesser, Wanddicke, Dichte und Abzugsgeschwindigkeit berechnen.",
+      "pl": "Oblicz wydajność masową linii TUB w kg/h ze średnicy zewnętrznej, grubości ścianki, gęstości i prędkości odciągu."
+    },
+    "inputs": [
+      { "id": "outer_diameter_mm", "unit": "mm", "min": 6, "max": 65, "default": 25 },
+      { "id": "wall_thickness_mm", "unit": "mm", "min": 0.4, "max": 6.5, "default": 1.8 },
+      { "id": "density_g_cm3", "unit": "g/cm3", "min": 0.85, "max": 1.6, "default": 0.95 },
+      { "id": "puller_speed_m_min", "unit": "m/min", "min": 2, "max": 45, "default": 18 }
+    ],
+    "expression": "pi * (outer_diameter_mm - wall_thickness_mm) * wall_thickness_mm * density_g_cm3 * puller_speed_m_min * 0.06",
+    "output_unit": "kg/h"
+  },
+  {
+    "name": "tub_cut_cycle_time",
+    "description": {
+      "en": "Calculate saw/cutter cycle time in seconds for a target cut length and puller speed.",
+      "de": "Schnittzykluszeit in Sekunden aus Schnittlänge und Abzugsgeschwindigkeit berechnen.",
+      "pl": "Oblicz czas cyklu cięcia w sekundach z długości cięcia i prędkości odciągu."
+    },
+    "inputs": [
+      { "id": "cut_length_mm", "unit": "mm", "min": 100, "max": 6000, "default": 1200 },
+      { "id": "puller_speed_m_min", "unit": "m/min", "min": 2, "max": 45, "default": 18 }
+    ],
+    "expression": "(cut_length_mm / 1000) / (puller_speed_m_min / 60)",
+    "output_unit": "s"
+  },
+  {
+    "name": "tub_material_needed",
+    "description": {
+      "en": "Calculate total resin granulate required in kg for a tube order including purge allowance.",
+      "de": "Benötigte Granulatmenge in kg für einen Rohrauftrag inklusive Anfahrverlust berechnen.",
+      "pl": "Oblicz ilość granulatu w kg potrzebną do zlecenia z naddatkiem na rozruch."
+    },
+    "inputs": [
+      { "id": "total_meters", "unit": "m", "min": 10, "max": 200000, "default": 5000 },
+      { "id": "outer_diameter_mm", "unit": "mm", "min": 6, "max": 65, "default": 25 },
+      { "id": "wall_thickness_mm", "unit": "mm", "min": 0.4, "max": 6.5, "default": 1.8 },
+      { "id": "density_g_cm3", "unit": "g/cm3", "min": 0.85, "max": 1.6, "default": 0.95 },
+      { "id": "purge_kg", "unit": "kg", "min": 0, "max": 200, "default": 12 }
+    ],
+    "expression": "(pi * (outer_diameter_mm - wall_thickness_mm) * wall_thickness_mm * density_g_cm3 * total_meters / 1000) + purge_kg",
+    "output_unit": "kg"
+  },
+  {
+    "name": "tub_tolerance_check",
+    "description": {
+      "en": "Calculate nominal inner diameter (ID) in mm from outer diameter and wall thickness.",
+      "de": "Nominalen Innendurchmesser (ID) in mm aus Außendurchmesser und Wanddicke berechnen.",
+      "pl": "Oblicz nominalną średnicę wewnętrzną (ID) w mm ze średnicy zewnętrznej i grubości ścianki."
+    },
+    "inputs": [
+      { "id": "outer_diameter_mm", "unit": "mm", "min": 6, "max": 65, "default": 25 },
+      { "id": "wall_thickness_mm", "unit": "mm", "min": 0.4, "max": 6.5, "default": 1.8 }
+    ],
+    "expression": "outer_diameter_mm - (2 * wall_thickness_mm)",
+    "output_unit": "mm"
+  }
+]

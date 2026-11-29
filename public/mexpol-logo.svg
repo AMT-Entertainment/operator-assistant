@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="mexpol-bg" x1="16" y1="16" x2="240" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111C2E"/>
+      <stop offset="100%" stop-color="#09101B"/>
+    </linearGradient>
+    <linearGradient id="mexpol-orange" x1="56" y1="68" x2="200" y2="188" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9442"/>
+      <stop offset="100%" stop-color="#FF7A1A"/>
+    </linearGradient>
+    <linearGradient id="mexpol-blue" x1="94" y1="150" x2="162" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="10" width="236" height="236" rx="52" fill="url(#mexpol-bg)" stroke="#24344D" stroke-width="6"/>
+  <rect x="26" y="26" width="204" height="204" rx="40" stroke="#18263A" stroke-width="2"/>
+  <path d="M62 188V68L128 134L194 68V188" stroke="url(#mexpol-orange)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M96 188L128 152L160 188" stroke="url(#mexpol-blue)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,367 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #f2f6fb;
+  --bg-surface: #ffffff;
+  --bg-elevated: #e8f0fa;
+  --bg-input: #ffffff;
+  --border-hairline: #c7d6ea;
+  --text-primary: #0b172a;
+  --text-secondary: #334a6b;
+  --text-muted: #587091;
+
+  --accent: #ff7a1a;
+  --accent-fg: #09101b;
+  --accent-soft: rgba(255, 122, 26, 0.14);
+  --accent-secondary: #1d4ed8;
+  --accent-secondary-soft: rgba(29, 78, 216, 0.11);
+
+  --status-ok: #16a34a;
+  --status-warn: #d97706;
+  --status-critical: #dc2626;
+
+  --dur-instant: 90ms;
+  --dur-quick: 160ms;
+  --dur-base: 240ms;
+  --dur-slow: 400ms;
+  --dur-ambient: 3200ms;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-accel: cubic-bezier(0.4, 0, 1, 1);
+}
+
+.dark {
+  --bg-canvas: #09101b;
+  --bg-surface: #101a2b;
+  --bg-elevated: #17243a;
+  --bg-input: #0b1422;
+  --border-hairline: #243754;
+  --text-primary: #f2f6fc;
+  --text-secondary: #b9c9df;
+  --text-muted: #8297b5;
+
+  --accent-secondary: #3b82f6;
+  --accent-secondary-soft: rgba(59, 130, 246, 0.15);
+
+  --status-ok: #22c55e;
+  --status-warn: #f59e0b;
+  --status-critical: #ef4444;
+}
+
+.blue {
+  --bg-canvas: #07162b;
+  --bg-surface: #0d2240;
+  --bg-elevated: #143058;
+  --bg-input: #091b34;
+  --border-hairline: #264d82;
+  --text-primary: #f0f7ff;
+  --text-secondary: #bdd3ee;
+  --text-muted: #83a5cf;
+
+  --accent-secondary: #38bdf8;
+  --accent-secondary-soft: rgba(56, 189, 248, 0.16);
+
+  --status-ok: #22c55e;
+  --status-warn: #f59e0b;
+  --status-critical: #ef4444;
+}
+
+.high-contrast {
+  --bg-canvas: #000000;
+  --bg-surface: #0a0a0a;
+  --bg-elevated: #161616;
+  --bg-input: #000000;
+  --border-hairline: #ffffff;
+  --text-primary: #ffffff;
+  --text-secondary: #f1f5f9;
+  --text-muted: #cbd5e1;
+
+  --accent-secondary: #60a5fa;
+  --accent-secondary-soft: rgba(96, 165, 250, 0.22);
+
+  --status-ok: #4ade80;
+  --status-warn: #fbbf24;
+  --status-critical: #f87171;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Public Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  transition: background-color var(--dur-base) var(--ease-standard),
+    color var(--dur-base) var(--ease-standard),
+    border-color var(--dur-base) var(--ease-standard);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus rings */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Motion keyframes (compositor-only transform & opacity) */
+@keyframes talkIdleBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.12;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 0.26;
+  }
+}
+
+@keyframes talkSpinArc {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes topbarShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@keyframes speakingBarWave {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes msgEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes warnPulseAmber {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes toastEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes caretBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes savedFlash {
+  0% {
+    opacity: 1;
+    transform: scaleX(0.3);
+  }
+  40% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes dockExpandIn {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dockCollapseOut {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.95);
+  }
+}
+
+@keyframes dockLauncherIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.anim-idle-breathe {
+  animation: talkIdleBreathe var(--dur-ambient) ease-in-out infinite;
+}
+
+.anim-thinking-spin {
+  animation: talkSpinArc 1.2s linear infinite;
+}
+
+.anim-topbar-shimmer {
+  animation: topbarShimmer 1.4s ease-in-out infinite;
+}
+
+.anim-speaking-bar {
+  animation: speakingBarWave 0.72s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.anim-msg-enter {
+  animation: msgEnter var(--dur-base) var(--ease-standard) both;
+}
+
+.anim-card-enter {
+  animation: cardEnter var(--dur-base) var(--ease-standard) both;
+}
+
+.anim-warn-pulse {
+  animation: warnPulseAmber 600ms ease-in-out 2;
+}
+
+.anim-toast-enter {
+  animation: toastEnter var(--dur-base) var(--ease-standard) both;
+}
+
+.anim-caret {
+  animation: caretBlink 1s steps(1) infinite;
+}
+
+.anim-saved-flash {
+  animation: savedFlash 600ms var(--ease-standard) forwards;
+  transform-origin: left;
+}
+
+.anim-dock-expand {
+  animation: dockExpandIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: bottom right;
+}
+
+.anim-dock-collapse {
+  animation: dockCollapseOut 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  transform-origin: bottom right;
+}
+
+.anim-dock-launcher {
+  animation: dockLauncherIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: bottom right;
+}
+
+/* Pause ambient loops when window is hidden/minimized */
+.window-paused .anim-idle-breathe,
+.window-paused .anim-speaking-bar,
+.window-paused .anim-topbar-shimmer {
+  animation-play-state: paused !important;
+}
+
+/* Reduced motion: fades only, no spatial movement */
+.motion-reduced .anim-idle-breathe,
+.motion-reduced .anim-msg-enter,
+.motion-reduced .anim-card-enter,
+.motion-reduced .anim-toast-enter,
+.motion-reduced .anim-dock-expand,
+.motion-reduced .anim-dock-collapse,
+.motion-reduced .anim-dock-launcher {
+  animation: none !important;
+}
+
+/* Motion Off & OS prefers-reduced-motion */
+.motion-off *,
+.motion-off *::before,
+.motion-off *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-idle-breathe,
+  .anim-msg-enter,
+  .anim-card-enter,
+  .anim-toast-enter,
+  .anim-dock-expand,
+  .anim-dock-collapse,
+  .anim-dock-launcher {
+    animation: none !important;
+  }
+}

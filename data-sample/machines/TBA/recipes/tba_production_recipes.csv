@@ -1,0 +1,6 @@
+recipe_id,material,foil_thickness_mm,web_width_mm,pitch_mm,cavities,strokes_per_min,forming_temp_c,sealing_temp_c,sealing_pressure_bar
+TBA-R01,PVC_250,0.25,280,120,8,42,138,178,4.5
+TBA-R02,PVC_PVDC_300,0.30,280,120,8,38,144,185,4.8
+TBA-R03,PET_300,0.30,300,140,10,36,152,192,5.2
+TBA-R04,ALU_ALU_160,0.16,260,110,6,32,25,198,5.8
+TBA-R05,PP_350,0.35,320,150,12,34,162,196,5.4

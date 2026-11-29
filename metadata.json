@@ -1,0 +1,6 @@
+{
+  "name": "Operator Assistant",
+  "description": "Glove-first, voice-enabled shop-floor AI assistant for machine operators (TBA / TUB) with deterministic calculations, local document indexing, and NVIDIA NIM integration.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

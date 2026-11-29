@@ -1,0 +1,6 @@
+recipe_id,polymer,outer_diameter_mm,wall_thickness_mm,tolerance_od_mm,puller_speed_m_min,melt_temp_c,die_pressure_bar,cut_length_mm
+TUB-E01,HDPE_PE100,25.0,1.8,0.15,18.0,205,165,1200
+TUB-E02,HDPE_PE100,32.0,2.4,0.15,14.5,208,182,2000
+TUB-E03,PPR_80,20.0,2.8,0.15,12.0,212,175,4000
+TUB-E04,PA12_FLEX,12.0,1.0,0.10,28.0,228,145,1000
+TUB-E05,PVC_U,50.0,3.2,0.25,8.5,188,210,3000

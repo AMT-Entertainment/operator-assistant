@@ -1,0 +1,60 @@
+name: Package Windows Installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          architecture: x64
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install frontend and Tauri CLI dependencies
+        run: npm install
+
+      - name: Build frontend and local core bundle
+        run: npm run build:all
+
+      - name: Bundle Node.exe as Tauri sidecar
+        shell: pwsh
+        run: |
+          $nodePath = (Get-Command node).Source
+          New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
+          Copy-Item $nodePath src-tauri/binaries/mexpol-core-x86_64-pc-windows-msvc.exe
+
+      - name: Build NSIS and MSI installers
+        run: npx tauri build --target x86_64-pc-windows-msvc
+
+      - name: Upload installers as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mexpol-ai-windows-installers
+          path: |
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+
+      - name: Attach installers to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi

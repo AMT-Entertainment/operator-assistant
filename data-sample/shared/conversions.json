@@ -1,0 +1,12 @@
+{
+  "conversions": [
+    { "from": "mm", "to": "in", "factor": 0.0393700787, "label": "Millimeters to Inches" },
+    { "from": "in", "to": "mm", "factor": 25.4, "label": "Inches to Millimeters" },
+    { "from": "bar", "to": "psi", "factor": 14.5037738, "label": "Bar to PSI" },
+    { "from": "psi", "to": "bar", "factor": 0.0689475729, "label": "PSI to Bar" },
+    { "from": "m/min", "to": "ft/min", "factor": 3.2808399, "label": "Meters/min to Feet/min" },
+    { "from": "kg/h", "to": "lb/h", "factor": 2.20462262, "label": "kg/h to lb/h" },
+    { "from": "C", "to": "F", "formula": "C * 9/5 + 32", "label": "Celsius to Fahrenheit" },
+    { "from": "F", "to": "C", "formula": "(F - 32) * 5/9", "label": "Fahrenheit to Celsius" }
+  ]
+}

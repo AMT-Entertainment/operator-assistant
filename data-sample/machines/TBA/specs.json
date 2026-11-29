@@ -1,0 +1,23 @@
+{
+  "machine": "TBA",
+  "fullName": "Mexpol TBA Thermoforming & Blister Packaging Line",
+  "manufacturer": "Mexpol",
+  "maxSpeedCpm": 65,
+  "minSpeedCpm": 10,
+  "formingAreaMm": { "width": 320, "length": 240 },
+  "heatingZoneCount": 4,
+  "limits": {
+    "formingTempC": { "min": 115, "max": 185, "recommended": 148 },
+    "sealingTempC": { "min": 145, "max": 225, "recommended": 185 },
+    "sealingPressureBar": { "min": 2.5, "max": 7.0, "recommended": 4.8 },
+    "vacuumTimeSec": { "min": 0.4, "max": 3.5, "recommended": 1.1 },
+    "foilThicknessMm": { "min": 0.15, "max": 0.80, "recommended": 0.25 },
+    "webWidthMm": { "min": 160, "max": 340, "recommended": 280 },
+    "cycleTimeSec": { "min": 0.92, "max": 6.0, "recommended": 1.5 }
+  },
+  "safety": {
+    "maxAirPressureBar": 8.0,
+    "lightCurtainResponseMs": 14,
+    "emergencyStopCategory": "PL e / Cat 4"
+  }
+}

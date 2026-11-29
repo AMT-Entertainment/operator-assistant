@@ -40,7 +40,7 @@ jobs:
           New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
           Copy-Item $nodePath src-tauri/binaries/mexpol-core-x86_64-pc-windows-msvc.exe
 
-      - name: Build NSIS and MSI installers
+      - name: Build NSIS installer
         run: npx tauri build --target x86_64-pc-windows-msvc
 
       - name: Prepare release assets and installer update manifest
@@ -53,16 +53,12 @@ jobs:
           if (-not $tag) { throw "GITHUB_REF_NAME is not set" }
           $version = $tag -replace '^v', ''
           $nsisDir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis"
-          $msiDir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi"
           $nsis = Get-ChildItem -Path $nsisDir -Filter "*.exe" | Select-Object -First 1
-          $msi = Get-ChildItem -Path $msiDir -Filter "*.msi" | Select-Object -First 1
           if (-not $nsis) { throw "NSIS installer was not built" }
 
           New-Item -ItemType Directory -Force "release-assets" | Out-Null
           $exeName = "Mexpol-AI-$version-x64-setup.exe"
-          $msiName = "Mexpol-AI-$version-x64-en-US.msi"
           Copy-Item $nsis.FullName "release-assets/$exeName"
-          if ($msi) { Copy-Item $msi.FullName "release-assets/$msiName" }
 
           $sha = (Get-FileHash -Algorithm SHA256 "release-assets/$exeName").Hash.ToLowerInvariant()
           $size = (Get-Item "release-assets/$exeName").Length
@@ -79,13 +75,12 @@ jobs:
           $latest | ConvertTo-Json -Depth 4 | Set-Content -Path "release-assets/latest.json" -Encoding utf8
           Write-Host "Prepared $exeName ($size bytes, sha256 $sha)"
 
-      - name: Upload installers as workflow artifacts
+      - name: Upload installer as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mexpol-ai-windows-installers
+          name: mexpol-ai-windows-installer
           path: |
             src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
             release-assets/latest.json
 
       - name: Publish update assets to the public updates repository
@@ -102,8 +97,6 @@ jobs:
             "release-assets/Mexpol-AI-$version-x64-setup.exe",
             "release-assets/latest.json"
           )
-          $msiPath = "release-assets/Mexpol-AI-$version-x64-en-US.msi"
-          if (Test-Path $msiPath) { $assets += $msiPath }
 
           gh release view $tag --repo $env:UPDATES_REPO 2>$null
           if ($LASTEXITCODE -eq 0) {

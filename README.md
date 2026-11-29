@@ -82,17 +82,19 @@ copy "%ProgramFiles%\nodejs\node.exe" src-tauri\binaries\mexpol-core-x86_64-pc-w
 npm run package
 ```
 
-Outputs NSIS `.exe` and `.msi` installers under `src-tauri/target/release/bundle/` with the WebView2 Evergreen bootstrapper embedded.
+Outputs a single NSIS `.exe` installer under `src-tauri/target/release/bundle/` with the WebView2 Evergreen bootstrapper embedded. The MSI target has been removed: NSIS is the only supported Windows package because it can reliably close running app/core processes, replace the bundled sidecar, and clean up firewall rules during repeated install, update and uninstall cycles.
 
-The installers do **not** contain any chats or local settings. At runtime the app stores its data in `%APPDATA%\com.mexpol.mexpolai` (configurable with `OPERATOR_APPDATA_DIR`), and the bundled sample machine data is read-only reference data.
+The installer does **not** contain any chats or local settings. At runtime the app stores its data in `%APPDATA%\com.mexpol.mexpolai` (configurable with `OPERATOR_APPDATA_DIR`), and the bundled sample machine data is read-only reference data.
+
+If you previously used the older MSI, run the NSIS `.exe`. It detects and removes the old MSI registration before installing. The NSIS installer and uninstaller also close `operator-assistant.exe`, `Mexpol AI.exe` and `mexpol-core.exe`, delete stale sidecars, and remove duplicate firewall rules, so switching versions or installing/uninstalling repeatedly will not leave a locked core behind.
 
 ### Easiest option: GitHub Actions
 
-Push a `v*` tag, or run the **Package Windows Installer** workflow manually. It builds both installers on `windows-latest`, uploads them as workflow artifacts, and publishes the installers plus `latest.json` to the public updates repository:
+Push a `v*` tag, or run the **Package Windows Installer** workflow manually. It builds the NSIS installer on `windows-latest`, uploads it as a workflow artifact, and publishes the installer plus `latest.json` to the public updates repository:
 
 ```bash
-git tag v1.0.5
-git push origin v1.0.5
+git tag v1.0.6
+git push origin v1.0.6
 ```
 
 The source repository stays private. The workflow needs a repository secret `UPDATES_REPO_TOKEN` (a token with write access to `AMT-Entertainment/operator-assistant-updates`) so it can publish the public release assets.
@@ -107,4 +109,4 @@ If the feed cannot be reached, the app shows a non-blocking notice:
 
 > No connection to the Updater Client — update check will retry at next start.
 
-The update panel in Settings still shows the detailed error and a **Check Now** button. When an installer update is downloaded and installed, its verified NSIS `.exe` or MSI is launched automatically; if you cancel the OS installer, the staged file remains available to run again.
+The update panel in Settings still shows the detailed error and a **Check Now** button. When an installer update is downloaded and installed, its verified NSIS `.exe` is launched automatically; if you cancel the OS installer, the staged file remains available to run again.

@@ -2187,7 +2187,7 @@ dependencies = [
 
 [[package]]
 name = "operator-assistant"
-version = "1.0.5"
+version = "1.0.6"
 dependencies = [
  "serde",
  "serde_json",

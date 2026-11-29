@@ -8,6 +8,8 @@
 
 !macro MEXPOL_STOP_RUNNING_APP
   DetailPrint "Closing any running Mexpol AI processes..."
+  nsExec::ExecToStack 'taskkill /F /IM "operator-assistant.exe" /T'
+  Pop $0
   nsExec::ExecToStack 'taskkill /F /IM "Mexpol AI.exe" /T'
   Pop $0
   nsExec::ExecToStack 'taskkill /F /IM "mexpol-core.exe" /T'

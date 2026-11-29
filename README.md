@@ -91,8 +91,8 @@ The installers do **not** contain any chats or local settings. At runtime the ap
 Push a `v*` tag, or run the **Package Windows Installer** workflow manually. It builds both installers on `windows-latest`, uploads them as workflow artifacts, and publishes the installers plus `latest.json` to the public updates repository:
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.0.2
+git push origin v1.0.2
 ```
 
 The source repository stays private. The workflow needs a repository secret `UPDATES_REPO_TOKEN` (a token with write access to `AMT-Entertainment/operator-assistant-updates`) so it can publish the public release assets.

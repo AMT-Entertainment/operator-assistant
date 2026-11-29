@@ -216,6 +216,18 @@ export function parseUpdateManifest(raw: unknown): UpdateManifest {
 }
 
 export function readBaseAppVersion(): string {
+  // Packaged builds tell the Node core the exact app version via the sidecar
+  // environment. This prevents a stale persisted update state from making the
+  // freshly installed app think it still needs the update it just installed.
+  const fromEnv = process.env.MEXPOL_APP_VERSION?.trim();
+  if (fromEnv) {
+    try {
+      parseSemver(fromEnv);
+      return fromEnv.replace(/^v/i, "");
+    } catch {
+      // Ignore an invalid injected version and fall through.
+    }
+  }
   try {
     const tauriConfPath = path.resolve(process.cwd(), "src-tauri", "tauri.conf.json");
     if (fs.existsSync(tauriConfPath)) {
@@ -228,7 +240,7 @@ export function readBaseAppVersion(): string {
   } catch {
     // fallback below
   }
-  return "1.0.1";
+  return "1.0.2";
 }
 
 /** Keeps the staged Windows installer runnable by giving it its real extension. */
@@ -329,8 +341,13 @@ export class UpdateManager {
         ) as Partial<PersistedUpdateStore>;
         if (parsed.currentVersion) {
           parseSemver(parsed.currentVersion);
+          // Never report a version older than the app that is actually running.
+          const currentVersion =
+            compareSemver(fallbackVersion, parsed.currentVersion) > 0
+              ? fallbackVersion
+              : parsed.currentVersion;
           return {
-            currentVersion: parsed.currentVersion,
+            currentVersion,
             previousVersion: parsed.previousVersion ?? null,
             history: Array.isArray(parsed.history) ? parsed.history : [],
           };

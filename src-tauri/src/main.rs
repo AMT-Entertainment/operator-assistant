@@ -61,6 +61,7 @@ fn main() {
                 let (events, child) = sidecar
                     .arg(server_bundle.to_string_lossy().as_ref())
                     .env("NODE_ENV", "production")
+                    .env("MEXPOL_APP_VERSION", env!("CARGO_PKG_VERSION"))
                     .env("PORT", "3000")
                     .env("OPERATOR_APPDATA_DIR", app_data_dir.to_string_lossy().as_ref())
                     .env("MEXPOL_SAMPLE_DATA_DIR", sample_data.to_string_lossy().as_ref())
